@@ -81,11 +81,11 @@ jobs:
 
       - name: Update mlx hashes
         if: steps.detect-packages.outputs.run_mlx == 'true'
-        run: nix run nixpkgs#nix-update -- --flake --version=skip mlx
+        run: nix run .#nix-update -- --flake --version=skip mlx
 
       - name: Update mlx-lm hashes
         if: steps.detect-packages.outputs.run_mlx_lm == 'true'
-        run: nix run nixpkgs#nix-update -- --flake --version=skip mlx-lm
+        run: nix run .#nix-update -- --flake --version=skip mlx-lm
 
       - name: Build mlx package
         if: steps.detect-packages.outputs.run_mlx == 'true' || steps.detect-packages.outputs.run_mlx_lm == 'true'

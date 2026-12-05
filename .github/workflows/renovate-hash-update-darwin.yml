@@ -53,7 +53,7 @@ jobs:
           [[ "${{ github.event.pull_request.head.repo.full_name }}" == "${{ github.repository }}" ]]
 
       - name: Update ocrit hashes
-        run: nix run nixpkgs#nix-update -- --flake --version=skip ocrit
+        run: nix run .#nix-update -- --flake --version=skip ocrit
 
       - name: Build ocrit package
         run: nix build .#ocrit

@@ -88,15 +88,15 @@ jobs:
 
       - name: Update gcs hashes
         if: steps.detect-packages.outputs.run_gcs == 'true'
-        run: nix run nixpkgs#nix-update -- --flake --version=skip gcs
+        run: nix run .#nix-update -- --flake --version=skip gcs
 
       - name: Update clamav hashes
         if: steps.detect-packages.outputs.run_clamav == 'true'
-        run: nix run nixpkgs#nix-update -- --flake --version=skip clamav
+        run: nix run .#nix-update -- --flake --version=skip clamav
 
       - name: Update television hashes
         if: steps.detect-packages.outputs.run_television == 'true'
-        run: nix run nixpkgs#nix-update -- --flake --version=skip television
+        run: nix run .#nix-update -- --flake --version=skip television
 
       - name: Build gcs package
         if: steps.detect-packages.outputs.run_gcs == 'true'
