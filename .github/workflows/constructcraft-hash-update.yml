@@ -58,7 +58,7 @@ jobs:
           curl --fail --silent --show-error --location \
             "https://raw.githubusercontent.com/francisreboucas/constructcraft/v$version/Cargo.lock" \
             > packages/constructcraft/locks/constructcraft.Cargo.lock
-          nix run nixpkgs#nix-update -- --flake --version=skip constructcraft
+          nix run .#nix-update -- --flake --version=skip constructcraft
           out="$(nix build --no-link --print-out-paths .#constructcraft)"
           test -x "$out/bin/constructcraft"
           test -x "$out/bin/ccad"

@@ -58,7 +58,7 @@ jobs:
           curl --fail --silent --show-error --location \
             "https://raw.githubusercontent.com/tangency-labs/solidcraft/v$version/Cargo.lock" \
             > packages/solidcraft/locks/solidcraft.Cargo.lock
-          nix run nixpkgs#nix-update -- --flake --version=skip solidcraft
+          nix run .#nix-update -- --flake --version=skip solidcraft
           out="$(nix build --no-link --print-out-paths .#solidcraft)"
           test -x "$out/bin/solidcraft"
           test -x "$out/bin/solidcraft-cli"

@@ -507,7 +507,9 @@ Each exception names the guard that makes it safe.
 
 House style. Violating these is untidy, not incorrect.
 
-- Invoke `nix run nixpkgs#nix-update -- ...` rather than a `nix-update` on `PATH`.
+- Invoke `nix run .#nix-update -- ...` (the flake-pinned 1.17.0) rather than a
+  `nix-update` on `PATH` or `nix run nixpkgs#nix-update`: the runner's `nixpkgs`
+  registry still ships 1.16.0, which cannot update flakes with Nix 2.35.
 - Prefer `nix build --no-link --print-out-paths` plus assertions over a bare
   `nix build`.
 - Keep helper scripts in `.github/scripts/` and list them under `paths`.
