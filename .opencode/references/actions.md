@@ -448,6 +448,7 @@ Append-only. Rules cite these; do not edit history, add entries.
 | P7  | 2026-11-15 | #604, #605: after the hash fix was pushed, the follow-up `pull_request` checks run sat in `action_required` and the PR stayed `UNSTABLE` with nothing validating the head.        | R3a, R3c, R10 |
 | P8  | 2026-11-15 | `opencode-update` ran on a 30 minute schedule with `cancel-in-progress: true`, but a validate run needs longer than 30 minutes, so every run was cancelled by the next tick.      | R11, R12      |
 | P9  | 2026-11-15 | `opencode-desktop` listed Linux in `meta.platforms` and pulled `webkitgtk_4_1`, so the aarch64-linux check built WebKit from source and could never finish.                       | R8, R11       |
+| P10 | 2026-12-05 | `cleverswitch` v2.2.13 declared a Linux-only `jeepney` runtime dependency, but the derivation omitted it and no checks workflow built the Linux platforms.                        | R8            |
 
 ---
 
@@ -465,14 +466,16 @@ targets, or reporting changes.
 | `artcraft-hash-update`        | `pull_request_target`                      | `update/` + same repo               | `packages/artcraft/**`, list, script, self      | 14 attrs (1 platform)                        | status + dispatched checks | Renovate         |
 | `constructcraft-hash-update`  | `pull_request_target`                      | `update/` + same repo               | `packages/constructcraft/**`, script, self      | `constructcraft` + `ccad` (1 platform)       | status + dispatched checks | Renovate         |
 | `solidcraft-hash-update`      | `pull_request_target`                      | `update/` + same repo               | `packages/solidcraft/**`, script, self          | `solidcraft` + `solidcraft-cli` (1 platform) | status + dispatched checks | Renovate         |
+| `cleverswitch-hash-update`    | `pull_request_target`                      | `update/` + same repo               | derivation, script, self                        | `cleverswitch` (1 platform)                  | status + dispatched checks | Renovate         |
 | `artcraft-checks`             | `pull_request_target`, `workflow_dispatch` | same repo, not its updater branches | `packages/artcraft/**`, list, `flake.*`, self   | 14 attrs × 3 systems                         | check runs                 | —                |
 | `constructcraft-checks`       | `pull_request_target`, `workflow_dispatch` | same repo, not its updater branches | `packages/constructcraft/**`, `flake.*`, self   | `constructcraft` + `ccad` × 3 systems        | check runs                 | —                |
 | `solidcraft-checks`           | `pull_request_target`, `workflow_dispatch` | same repo, not its updater branches | `packages/solidcraft/**`, `flake.*`, self       | `solidcraft` + `solidcraft-cli` × 3 systems  | check runs                 | —                |
+| `cleverswitch-checks`         | `pull_request_target`, `workflow_dispatch` | same repo, not its updater branches | `packages/cleverswitch/**`, `flake.*`, self     | `cleverswitch` × 3 systems                   | check runs                 | —                |
 | `opencode-update`             | `schedule`, `workflow_dispatch`            | none                                | n/a                                             | CLI + desktop × 3 systems                    | own PR                     | self (exception) |
 
 Families with no Shape B coverage today: `gcs`, `clamav`, `television`, `mlx`,
-`mlx-lm`, `ocrit`, `agent-browser`, `mekhq`, `cleverswitch`, `craft-fonts`. A
-`flake.lock` bump can break any of them with nothing reporting.
+`mlx-lm`, `ocrit`, `agent-browser`, `mekhq`, `craft-fonts`. A `flake.lock` bump
+can break any of them with nothing reporting.
 
 ---
 

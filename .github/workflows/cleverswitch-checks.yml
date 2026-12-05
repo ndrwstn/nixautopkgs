@@ -1,0 +1,74 @@
+name: Check CleverSwitch package
+
+on:
+  # The hash updater pushes with GITHUB_TOKEN, which cannot start workflows. A
+  # pull_request trigger would instead park a run in the approval-required
+  # state, where it never executes and keeps the PR pending forever. So the
+  # updater dispatches this workflow once the branch is fixed, and the
+  # pull_request_target trigger covers human changes and flake bumps.
+  workflow_dispatch:
+  pull_request_target:
+    branches: [master]
+    paths:
+      - "packages/cleverswitch/**"
+      - "flake.nix"
+      - "flake.lock"
+      - ".github/workflows/cleverswitch-checks.yml"
+
+concurrency:
+  group: cleverswitch-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    # Branches with a CleverSwitch hash updater are owned by it: it dispatches
+    # this workflow once the branch is fixed. Other Renovate branches, notably
+    # update/nixpkgs, have no updater and are validated here.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       !startsWith(github.head_ref, 'update/mikalaibarysevich-cleverswitch'))
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-24.04
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+          - system: aarch64-darwin
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@2cb76beab460be7e44442c7ebdcbc30b638416df # main
+
+      - name: Setup Nix cache
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
+        with:
+          name: nixautopkgs
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          # only the x86_64-linux outputs are consumed locally
+          skipPush: ${{ matrix.system != 'x86_64-linux' }}
+
+      - name: Evaluate CleverSwitch package
+        run: |
+          nix flake check --system "${{ matrix.system }}"
+          nix flake show --system "${{ matrix.system }}"
+
+      - name: Build CleverSwitch package
+        run: |
+          out="$(nix build --system "${{ matrix.system }}" --no-link --print-out-paths .#cleverswitch)"
+          test -x "$out/bin/cleverswitch"
+          if [[ "${{ matrix.system }}" != "aarch64-darwin" ]]; then
+            test -f "$out/share/cleverswitch/udev/42-cleverswitch.rules"
+          fi

@@ -8,7 +8,7 @@
 }:
 
 let
-  inherit (python313Packages) buildPythonApplication bleak pyyaml setuptools setuptools-scm;
+  inherit (python313Packages) buildPythonApplication bleak jeepney pyyaml setuptools setuptools-scm;
 in
 buildPythonApplication rec {
   pname = "cleverswitch";
@@ -31,6 +31,7 @@ buildPythonApplication rec {
   dependencies = [
     pyyaml
   ]
+  ++ lib.optional stdenv.hostPlatform.isLinux jeepney
   ++ lib.optional stdenv.hostPlatform.isDarwin bleak
   ++ lib.optional stdenv.hostPlatform.isDarwin python313Packages."pyobjc-framework-CoreBluetooth";
 
@@ -49,7 +50,8 @@ buildPythonApplication rec {
   # Hardware access is not available in the sandbox; the upstream suite also
   # requires physical Logitech devices for its integration coverage.
   doCheck = false;
-  pythonImportsCheck = [ "cleverswitch" ];
+  pythonImportsCheck = [ "cleverswitch" ]
+    ++ lib.optional stdenv.hostPlatform.isLinux "cleverswitch.edgeswitch.linux.session_bus";
 
   postInstall = ''
     wrapProgram $out/bin/cleverswitch \
