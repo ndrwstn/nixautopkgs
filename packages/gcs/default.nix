@@ -33,10 +33,10 @@ pkgs.buildGoModule.override { go = pkgs.go_1_27; } rec {
     owner = "richardwilkes";
     repo = "gcs";
     rev = "v${version}";
-    hash = "sha256-u7hJ5/LPQFKeB8cuIUrvK57HGL0sh2ck6m1jMwf2YeY=";
+    hash = "sha256-j6L6OOw+QLWUwVkoU1LAF225jd9M8XNKQ92WZfCXm/U=";
   };
 
-  vendorHash = "sha256-IJ9oKdlV8v8vyLUybilyEZcKXDSU0B67Qtw1x8zoOm0=";
+  vendorHash = "sha256-Hneg5/Map+r7F//yxGnwOdmZ1YW/QkqiXZAzR4I81XE=";
 
   # Upstream requires the jsonv2 experiment (see upstream build.sh) for tests that import encoding/json/v2
   GOEXPERIMENT = "jsonv2";
