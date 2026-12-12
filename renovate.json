@@ -162,7 +162,7 @@
     {
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["francisreboucas/constructcraft"],
-      "automerge": false,
+      "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash"
     },
