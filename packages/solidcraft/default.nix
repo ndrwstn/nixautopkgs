@@ -65,6 +65,10 @@ rustPlatform.buildRustPackage {
   doCheck = false;
   strictDeps = true;
 
+  # The release profile enables thin LTO and the workspace is large. Keep
+  # GitHub's Linux runners from OOM-killing rustc while compiling the engine.
+  env.CARGO_BUILD_JOBS = "1";
+
   nativeBuildInputs = [ pkg-config ]
     ++ lib.optionals isLinux [ makeWrapper wayland-scanner desktop-file-utils appstream ];
   buildInputs = runtimeLibs ++ [ zstd ];
