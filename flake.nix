@@ -5,7 +5,7 @@
     # NOTE: nixpkgs-unstable required for packages to build
     # Pinned to November 21, 2026 (93a9ed0a866099a230ed5146a5bb7d16fd5c9b14) - provides Go 1.27.3 and pnpm_11
     # renovate: datasource=git-refs depName=NixOS/nixpkgs
-    nixpkgs.url = "github:NixOS/nixpkgs/aa994752b26810444f71141fd14eb427c0748824";
+    nixpkgs.url = "github:NixOS/nixpkgs/5845f98838c97f955775009bea141c8e442b692c";
     flake-parts.url = "github:hercules-ci/flake-parts";
     # nix-update 1.16.0 (still the version in nixpkgs) cannot update flakes with
     # Nix 2.35: `nix flake metadata` no longer copies a dirty tree into the
