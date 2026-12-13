@@ -67,7 +67,13 @@ rustPlatform.buildRustPackage {
 
   # The release profile enables thin LTO and the workspace is large. Keep
   # GitHub's Linux runners from OOM-killing rustc while compiling the engine.
-  env.CARGO_BUILD_JOBS = "1";
+  # Serializing crates is not enough: one rustc still fans codegen out across
+  # upstream's 16 codegen units and gets killed too, so cap that on Linux.
+  env = {
+    CARGO_BUILD_JOBS = "1";
+  } // lib.optionalAttrs isLinux {
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "1";
+  };
 
   nativeBuildInputs = [ pkg-config ]
     ++ lib.optionals isLinux [ makeWrapper wayland-scanner desktop-file-utils appstream ];
