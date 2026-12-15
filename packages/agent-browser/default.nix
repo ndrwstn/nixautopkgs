@@ -13,7 +13,7 @@
 
 let
   pname = "agent-browser";
-  version = "0.45.0";
+  version = "0.45.1";
   hash = "sha256-KS1GdQJS08DVbnzSGN2py28Sgey6E7ohkBPZU4q6rho=";
   cargoHash = "sha256-suI/aRLanHNLoDip5bm5DHY/PZT9UcRo6LswmmVSJhA=";
   pnpmDepsHash = "sha256-Q5M+QwauofWbfmnr4T8HD0duTScH4kdZCvJsC/9bEjc=";
