@@ -14,8 +14,8 @@
 let
   pname = "agent-browser";
   version = "0.45.1";
-  hash = "sha256-KS1GdQJS08DVbnzSGN2py28Sgey6E7ohkBPZU4q6rho=";
-  cargoHash = "sha256-suI/aRLanHNLoDip5bm5DHY/PZT9UcRo6LswmmVSJhA=";
+  hash = "sha256-sPJfYU7CjBs7uht/Ss2wLUjhLUXYbyR5STBf1lSZ0K4=";
+  cargoHash = "sha256-WxUq129z7qaVqETCmXxr/ZJbBCwhNDJ/6/o8V17QFyg=";
   pnpmDepsHash = "sha256-Q5M+QwauofWbfmnr4T8HD0duTScH4kdZCvJsC/9bEjc=";
 
   pnpm = pnpm_11.override {
