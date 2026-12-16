@@ -44,7 +44,7 @@ let
   ];
   libraryPath = "${lib.makeLibraryPath runtimeLibs}:/run/opengl-driver/lib";
 in
-rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage ({
   pname = "solidcraft";
   inherit version;
 
@@ -66,13 +66,15 @@ rustPlatform.buildRustPackage {
   strictDeps = true;
 
   # The release profile enables thin LTO and the workspace is large. Keep
-  # GitHub's Linux runners from OOM-killing rustc while compiling the engine.
-  # Serializing crates is not enough: one rustc still fans codegen out across
-  # upstream's 16 codegen units and gets killed too, so cap that on Linux.
+  # builders from OOM-killing rustc while compiling the monolithic
+  # solidcore-kernel crate. Upstream's Linux packaging disables line-table debug
+  # info because the binaries are stripped, and the cross-crate thin LTO link is
+  # the memory peak; use local LTO on Linux instead.
   env = {
     CARGO_BUILD_JOBS = "1";
   } // lib.optionalAttrs isLinux {
-    CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "1";
+    CARGO_PROFILE_RELEASE_DEBUG = "false";
+    CARGO_PROFILE_RELEASE_LTO = "false";
   };
 
   nativeBuildInputs = [ pkg-config ]
@@ -140,4 +142,11 @@ rustPlatform.buildRustPackage {
     platforms = [ "aarch64-darwin" "aarch64-linux" "x86_64-linux" ];
     nixautopkgs.upstream = "tangency-labs/solidcraft";
   };
-}
+} // lib.optionalAttrs isLinux {
+  # cargo-build-hook passes `-j "$NIX_BUILD_CORES"` before cargoBuildFlags, and
+  # Cargo's CLI --jobs overrides CARGO_BUILD_JOBS. Override the variable the
+  # hook actually reads so rustc and linker invocations run serially.
+  preBuild = ''
+    export NIX_BUILD_CORES=1
+  '';
+})
