@@ -67,7 +67,10 @@ jobs:
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
           BUILD_TIMEOUT: 14400
-          EXCLUDE_ATTRS: ""
+          # opencode-desktop-build is a validation-only source-build attr. The
+          # pinned upstream OpenCode tags currently ship stale cargoGit hashes
+          # for it, so keep cache-warm from failing on it while tracking #703.
+          EXCLUDE_ATTRS: "opencode-desktop-build"
         run: ./.github/scripts/warm-cache.sh
 
       - name: Report cache-warm failure
