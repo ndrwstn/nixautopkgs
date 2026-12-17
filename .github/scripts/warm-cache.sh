@@ -3,8 +3,9 @@
 # meta-root that protects the whole current set from garbage collection.
 #
 # The pin is updated only after every package output has been built, pushed,
-# verified reachable, and the root closure has been checked. A failure leaves
-# the previous pin untouched.
+# verified reachable, and the root closure has been checked. Any failure before
+# the pin command leaves the previous pin untouched; a failure during the
+# post-pin API readback still exits non-zero even though the pin has moved.
 set -uo pipefail
 
 SYSTEM="${SYSTEM:-x86_64-linux}"
@@ -12,11 +13,12 @@ CACHE="${CACHE:-nixautopkgs}"
 PIN_NAME="${PIN_NAME:-${SYSTEM}-master}"
 BUILD_TIMEOUT="${BUILD_TIMEOUT:-0}"
 
-# By default every packages.${SYSTEM} attribute is cached: the flake exposes
-# maintenance utilities (nix-update) and package variants (gcs-linux) as
-# packages, and CI/users may consume any of them. Set EXCLUDE_ATTRS to a
-# space-separated list of attribute names to drop from both the build loop and
-# the pinned root.
+# Decision: cache every packages.${SYSTEM} attribute by default. The flake
+# exposes maintenance utilities (nix-update, used by update workflows) and
+# package variants (gcs-linux) as packages, and CI/users may consume any of
+# them. The cache-warm workflow leaves EXCLUDE_ATTRS empty to record this
+# policy; set it to a space-separated list of attribute names to drop from both
+# the build loop and the pinned root if that policy changes.
 EXCLUDE_ATTRS="${EXCLUDE_ATTRS:-}"
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"

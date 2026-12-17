@@ -41,7 +41,6 @@ jobs:
         uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
         with:
           name: nixautopkgs
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           # cache-warm is the only publisher; CI only substitutes
           skipPush: true
 

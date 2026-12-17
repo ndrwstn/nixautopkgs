@@ -458,22 +458,22 @@ Append-only. Rules cite these; do not edit history, add entries.
 Current mapping. Regenerate this table whenever a workflow's trigger, `paths`,
 targets, or reporting changes.
 
-| Workflow                      | Event                                            | Guard                               | Paths                                           | Builds                                       | Reports via                | Merge owner      |
-| ----------------------------- | ------------------------------------------------ | ----------------------------------- | ----------------------------------------------- | -------------------------------------------- | -------------------------- | ---------------- |
-| `agent-browser-hash-update`   | `pull_request_target`                            | `update/` + same repo               | derivation, scripts, self                       | `agent-browser` (1 platform)                 | status                     | Renovate         |
-| `renovate-hash-update`        | `pull_request_target`                            | `update/` + same repo               | gcs/clamav/television derivations, script, self | the three changed attrs (1 platform)         | status                     | Renovate         |
-| `renovate-hash-update-darwin` | `pull_request_target`                            | `update/` + same repo               | ocrit derivation, script, self                  | `ocrit` (darwin)                             | status                     | Renovate         |
-| `mlx-hash-update-darwin`      | `pull_request_target`                            | `update/` + same repo               | mlx, mlx-lm derivations, script, self           | `mlx`, `mlx-lm` (darwin)                     | status                     | Renovate         |
-| `artcraft-hash-update`        | `pull_request_target`                            | `update/` + same repo               | `packages/artcraft/**`, list, script, self      | 14 attrs (1 platform)                        | status + dispatched checks | Renovate         |
-| `constructcraft-hash-update`  | `pull_request_target`                            | `update/` + same repo               | `packages/constructcraft/**`, script, self      | `constructcraft` + `ccad` (1 platform)       | status + dispatched checks | Renovate         |
-| `solidcraft-hash-update`      | `pull_request_target`                            | `update/` + same repo               | `packages/solidcraft/**`, script, self          | `solidcraft` + `solidcraft-cli` (1 platform) | status + dispatched checks | Renovate         |
-| `cleverswitch-hash-update`    | `pull_request_target`                            | `update/` + same repo               | derivation, script, self                        | `cleverswitch` (1 platform)                  | status + dispatched checks | Renovate         |
-| `artcraft-checks`             | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches | `packages/artcraft/**`, list, `flake.*`, self   | 14 attrs × 3 systems                         | check runs                 | —                |
-| `constructcraft-checks`       | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches | `packages/constructcraft/**`, `flake.*`, self   | `constructcraft` + `ccad` × 3 systems        | check runs                 | —                |
-| `solidcraft-checks`           | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches | `packages/solidcraft/**`, `flake.*`, self       | `solidcraft` + `solidcraft-cli` × 3 systems  | check runs                 | —                |
-| `cleverswitch-checks`         | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches | `packages/cleverswitch/**`, `flake.*`, self     | `cleverswitch` × 3 systems                   | check runs                 | —                |
-| `opencode-update`             | `schedule`, `workflow_dispatch`                  | none                                | n/a                                             | CLI + desktop × 3 systems                    | own PR                     | self (exception) |
-| `cache-warm`                  | `push` (master), `schedule`, `workflow_dispatch` | none                                | n/a                                             | all `packages.x86_64-linux`                  | none (Cachix pin)          | —                |
+| Workflow                      | Event                                            | Guard                                    | Paths                                           | Builds                                       | Reports via                | Merge owner      |
+| ----------------------------- | ------------------------------------------------ | ---------------------------------------- | ----------------------------------------------- | -------------------------------------------- | -------------------------- | ---------------- |
+| `agent-browser-hash-update`   | `pull_request_target`                            | `update/` + same repo                    | derivation, scripts, self                       | `agent-browser` (1 platform)                 | status                     | Renovate         |
+| `renovate-hash-update`        | `pull_request_target`                            | `update/` + same repo                    | gcs/clamav/television derivations, script, self | the three changed attrs (1 platform)         | status                     | Renovate         |
+| `renovate-hash-update-darwin` | `pull_request_target`                            | `update/` + same repo                    | ocrit derivation, script, self                  | `ocrit` (darwin)                             | status                     | Renovate         |
+| `mlx-hash-update-darwin`      | `pull_request_target`                            | `update/` + same repo                    | mlx, mlx-lm derivations, script, self           | `mlx`, `mlx-lm` (darwin)                     | status                     | Renovate         |
+| `artcraft-hash-update`        | `pull_request_target`                            | `update/` + same repo                    | `packages/artcraft/**`, list, script, self      | 14 attrs (1 platform)                        | status + dispatched checks | Renovate         |
+| `constructcraft-hash-update`  | `pull_request_target`                            | `update/` + same repo                    | `packages/constructcraft/**`, script, self      | `constructcraft` + `ccad` (1 platform)       | status + dispatched checks | Renovate         |
+| `solidcraft-hash-update`      | `pull_request_target`                            | `update/` + same repo                    | `packages/solidcraft/**`, script, self          | `solidcraft` + `solidcraft-cli` (1 platform) | status + dispatched checks | Renovate         |
+| `cleverswitch-hash-update`    | `pull_request_target`                            | `update/` + same repo                    | derivation, script, self                        | `cleverswitch` (1 platform)                  | status + dispatched checks | Renovate         |
+| `artcraft-checks`             | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches      | `packages/artcraft/**`, list, `flake.*`, self   | 14 attrs × 3 systems                         | check runs                 | —                |
+| `constructcraft-checks`       | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches      | `packages/constructcraft/**`, `flake.*`, self   | `constructcraft` + `ccad` × 3 systems        | check runs                 | —                |
+| `solidcraft-checks`           | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches      | `packages/solidcraft/**`, `flake.*`, self       | `solidcraft` + `solidcraft-cli` × 3 systems  | check runs                 | —                |
+| `cleverswitch-checks`         | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches      | `packages/cleverswitch/**`, `flake.*`, self     | `cleverswitch` × 3 systems                   | check runs                 | —                |
+| `opencode-update`             | `schedule`, `workflow_dispatch`                  | none                                     | n/a                                             | CLI + desktop × 3 systems                    | own PR                     | self (exception) |
+| `cache-warm`                  | `push` (master), `schedule`, `workflow_dispatch` | `master` ref only (job `if` + assertion) | workflow, scripts, `flake.*`, `packages/**`     | all `packages.x86_64-linux`                  | none (Cachix pin)          | —                |
 
 Families with no Shape B coverage today: `gcs`, `clamav`, `television`, `mlx`,
 `mlx-lm`, `ocrit`, `agent-browser`, `mekhq`, `craft-fonts`. A `flake.lock` bump
@@ -506,10 +506,18 @@ Each exception names the guard that makes it safe.
   During its validation period, gate the merge step directly instead of relying
   on `renovate.json`.
 
-- **`cache-warm` runs on a schedule and on `master` pushes.** It never touches a
-  PR branch or reports a PR verdict. It builds every `packages.x86_64-linux`
-  output first and only moves the Cachix pin after all outputs are built, pushed,
-  and verified reachable, so a failed run leaves the previous pin in place.
+- **`cache-warm` runs on a schedule, `master` pushes, and `workflow_dispatch`.**
+  `workflow_dispatch` is accepted only on `refs/heads/master` (job-level `if`
+  plus assertion), and it never touches a PR branch or reports a PR verdict. It
+  caches every `packages.x86_64-linux` output (including `nix-update` and
+  `gcs-linux`; `EXCLUDE_ATTRS` is available if that policy changes) and only
+  moves the single Cachix pin after all outputs are built, pushed, and verified
+  reachable. The atomic pin is an accepted tradeoff: if one package is broken on
+  master, the previous pin stays frozen (and new outputs remain unpinned until a
+  later successful run) rather than partially updating; the failed workflow and
+  its step summary provide visibility, and the package can be fixed or
+  temporarily excluded via `EXCLUDE_ATTRS`. Failures during the post-pin API
+  readback exit non-zero even though the pin has already moved.
 
 ---
 

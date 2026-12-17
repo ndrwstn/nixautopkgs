@@ -5,6 +5,13 @@ on:
   # after human or Renovate merges. The schedule is the convergence backstop.
   push:
     branches: [master]
+    paths:
+      - "packages/**"
+      - "flake.nix"
+      - "flake.lock"
+      - ".github/scripts/cache-root.nix"
+      - ".github/scripts/warm-cache.sh"
+      - ".github/workflows/cache-warm.yml"
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
@@ -49,11 +56,27 @@ jobs:
           skipPush: true
 
       - name: Build, push, and pin x86_64-linux outputs
-        # A cold run can take hours (large Rust apps + dependencies); outputs
-        # are pushed as each package finishes, so a failed run keeps what it
-        # already cached and the next run resumes from cache. The per-build
-        # timeout leaves room inside the 6-hour job limit for the rest.
+        # A cold run of all large Rust/desktop closures can exceed the 6-hour
+        # job limit. Outputs are pushed as each package finishes, so a failed
+        # run keeps its progress and a later run resumes from cache.
+        # BUILD_TIMEOUT=4h is a per-package wedge bound (largest package is
+        # solidcraft); it does not reserve time for the remaining packages.
+        # Cache every packages.x86_64-linux attr, including nix-update (used
+        # by update workflows) and gcs-linux (user-facing variant). Set a
+        # space-separated list here if that policy changes.
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
           BUILD_TIMEOUT: 14400
+          EXCLUDE_ATTRS: ""
         run: ./.github/scripts/warm-cache.sh
+
+      - name: Report cache-warm failure
+        if: failure()
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### Cache warm failed
+
+          The existing `x86_64-linux-master` pin was left unchanged unless the
+          failure happened after the pin command itself. Outputs pushed during
+          this run remain cached but unpinned until a later successful run.
+          EOF
