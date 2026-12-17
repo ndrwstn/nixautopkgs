@@ -1,0 +1,59 @@
+name: Warm nixautopkgs cache
+
+on:
+  # GITHUB_TOKEN pushes do not start workflows, so a push is only a fast path
+  # after human or Renovate merges. The schedule is the convergence backstop.
+  push:
+    branches: [master]
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: cache-warm
+  # A cold build can take hours; let runs queue instead of cancelling one that
+  # is about to update the pin.
+  cancel-in-progress: false
+
+jobs:
+  cache-warm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    # workflow_dispatch can select a branch; only master may move the pin.
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
+
+    steps:
+      - name: Assert master ref
+        run: |
+          echo "GITHUB_REF=${GITHUB_REF}"
+          [[ "${GITHUB_REF}" == "refs/heads/master" ]]
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
+        with:
+          extra-conf: |
+            max-jobs = 1
+
+      - name: Setup Nix cache
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
+        with:
+          name: nixautopkgs
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          # The script pushes and updates the pin only after every output is
+          # built and verified.
+          skipPush: true
+
+      - name: Build, push, and pin x86_64-linux outputs
+        # A cold run can take hours (large Rust apps + dependencies); outputs
+        # are pushed as each package finishes, so a failed run keeps what it
+        # already cached and the next run resumes from cache. The per-build
+        # timeout leaves room inside the 6-hour job limit for the rest.
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          BUILD_TIMEOUT: 14400
+        run: ./.github/scripts/warm-cache.sh
