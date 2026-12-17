@@ -71,6 +71,8 @@ jobs:
         run: ./.github/scripts/warm-cache.sh
 
       - name: Report cache-warm failure
+        # Best-effort: if the job timeout cancels the run, GitHub may stop
+        # before this step runs; the failed/timed-out run remains visible.
         if: failure()
         run: |
           cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'

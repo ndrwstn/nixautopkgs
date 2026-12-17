@@ -514,10 +514,13 @@ Each exception names the guard that makes it safe.
   moves the single Cachix pin after all outputs are built, pushed, and verified
   reachable. The atomic pin is an accepted tradeoff: if one package is broken on
   master, the previous pin stays frozen (and new outputs remain unpinned until a
-  later successful run) rather than partially updating; the failed workflow and
-  its step summary provide visibility, and the package can be fixed or
-  temporarily excluded via `EXCLUDE_ATTRS`. Failures during the post-pin API
-  readback exit non-zero even though the pin has already moved.
+  later successful run) rather than partially updating. The failed workflow run
+  is the visibility backstop; the step summary is best-effort because a job
+  timeout can stop remaining steps before it runs. The package can be fixed or
+  temporarily excluded via `EXCLUDE_ATTRS`. A cold run can also exceed the
+  default runner's disk capacity; successful outputs are pushed incrementally,
+  so a larger runner (or a retry) is the fallback. Failures during the post-pin
+  API readback exit non-zero even though the pin has already moved.
 
 ---
 
