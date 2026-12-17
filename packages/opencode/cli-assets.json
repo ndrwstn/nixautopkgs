@@ -2,18 +2,18 @@
   "cli": {
     "aarch64-darwin": {
       "archiveType": "tar.gz",
-      "hash": "sha512-Q331qdT9Rq1cYh4lR4E/qy9kfEQeXBMXs015g1KrcE4gU/HFO2IXEr0aNly/C53MNeNBMHWFIPWqFsUhRZof+g==",
-      "name": "cli-darwin-arm64-2.6.1.tgz",
+      "hash": "sha512-HMwReamduDfxdEVGklFtbM1qa8IuqgccgEnmgQjdV+1TDNOvPHCpKtip08YB2/6R0WhvmVEoNoHx8vTwnGY9og==",
+      "name": "cli-darwin-arm64-2.6.3.tgz",
       "package": "@opencode/cli-darwin-arm64",
-      "url": "https://registry.npmjs.org/@opencode/cli-darwin-arm64/-/cli-darwin-arm64-2.6.1.tgz"
+      "url": "https://registry.npmjs.org/@opencode/cli-darwin-arm64/-/cli-darwin-arm64-2.6.3.tgz"
     },
     "x86_64-linux": {
       "archiveType": "tar.gz",
-      "hash": "sha512-ipy8DEN77YndJ4so3LcuZK9KIUYA/k4SUEF7eGW0Yt8hhiPlR0TZMz7E4UOnl49uYf+3VEoMwf+zZ7a9sz/aOQ==",
-      "name": "cli-linux-x64-2.6.1.tgz",
+      "hash": "sha512-pho2iWSpTXJkGqN8Ink1x5U3s2nQ7e1sMNoLEvB7N/KgmFYuoBPkRsu/oj6w5QvzwlRjuBmAymRef/fxQzJWhA==",
+      "name": "cli-linux-x64-2.6.3.tgz",
       "package": "@opencode/cli-linux-x64",
-      "url": "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.6.1.tgz"
+      "url": "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.6.3.tgz"
     }
   },
-  "cliVersion": "2.6.1"
+  "cliVersion": "2.6.3"
 }
