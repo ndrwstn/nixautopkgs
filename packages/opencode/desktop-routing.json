@@ -1,0 +1,4 @@
+{
+  "aarch64-darwin": "bin",
+  "x86_64-linux": "bin"
+}

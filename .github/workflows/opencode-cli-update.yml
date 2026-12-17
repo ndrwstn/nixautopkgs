@@ -1,0 +1,179 @@
+name: Update OpenCode CLI
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: opencode-cli-update
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-26.04
+    outputs:
+      changed: ${{ steps.candidate.outputs.changed }}
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
+
+      - name: Discover and prepare update
+        id: discover
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./.github/scripts/check-opencode-cli.sh
+
+      - name: Push candidate update branch
+        id: candidate
+        run: |
+          if git diff --quiet -- packages/opencode/cli-assets.json flake.nix flake.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git switch -c update/opencode-cli
+          git add packages/opencode/cli-assets.json flake.nix flake.lock
+          git commit -m "chore: update opencode cli"
+          git push --force origin HEAD:update/opencode-cli
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  validate:
+    needs: discover
+    if: needs.discover.outputs.changed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: aarch64-darwin
+            runner: macos-15
+          - system: x86_64-linux
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout candidate branch
+        uses: actions/checkout@v7
+        with:
+          ref: update/opencode-cli
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
+
+      - name: Setup Nix cache
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
+        with:
+          name: nixautopkgs
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: Run OpenCode CLI checks
+        run: ./.github/scripts/run-opencode-cli-checks.sh "${{ matrix.system }}" result.json
+
+      - name: Upload CLI check result
+        uses: actions/upload-artifact@v7
+        with:
+          name: cli-result-${{ matrix.system }}
+          path: result.json
+          retention-days: 1
+
+  pull-request:
+    needs: [discover, validate]
+    if: needs.discover.outputs.changed == 'true'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
+
+      - name: Restore candidate branch if necessary
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          candidate_sha="$(git ls-remote --heads origin update/opencode-cli | awk '{print $1}')"
+          master_sha="$(git rev-parse HEAD)"
+          if [[ -n "$candidate_sha" && "$candidate_sha" != "$master_sha" ]]; then
+            git fetch origin update/opencode-cli
+            git checkout -B update/opencode-cli origin/update/opencode-cli
+            exit 0
+          fi
+
+          ./.github/scripts/check-opencode-cli.sh
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git switch -c update/opencode-cli
+          git add packages/opencode/cli-assets.json flake.nix flake.lock
+          git commit -m "chore: update opencode cli"
+          git push --force origin HEAD:update/opencode-cli
+
+      - name: Download validation results
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: cli-result-*
+
+      - name: Normalize validation results
+        run: |
+          mkdir -p route-results
+          for result_dir in artifacts/cli-result-*; do
+            if [[ -d "$result_dir" ]]; then
+              system_name="${result_dir##*cli-result-}"
+              cp "$result_dir/result.json" "route-results/${system_name}.json"
+            fi
+          done
+
+      - name: Compute routing decisions
+        id: routing
+        run: |
+          unresolved="$(./.github/scripts/compute-opencode-routing.sh cli route-results packages/opencode/cli-routing.json)"
+          echo "unresolved=${unresolved}" >> "$GITHUB_OUTPUT"
+          echo "Unresolved targets: ${unresolved}"
+
+      - name: Fail when no viable route exists
+        if: steps.routing.outputs.unresolved != '0'
+        run: |
+          echo "::error::One or more OpenCode CLI system routes had neither build nor bin available."
+          exit 1
+
+      - name: Commit and push routing
+        run: |
+          git add packages/opencode/cli-routing.json
+          if git diff --cached --quiet; then
+            echo "No routing changes to commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: update opencode cli routing"
+          git push origin HEAD:update/opencode-cli
+
+      - name: Create or find pull request
+        id: pull-request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pr_url="$(gh pr list --head update/opencode-cli --state open --json url --jq '.[0].url')"
+          if [[ -z "$pr_url" ]]; then
+            pr_url="$(gh pr create \
+              --base master \
+              --head update/opencode-cli \
+              --title 'chore: update opencode cli' \
+              --body $'Automated update to the current OpenCode CLI release.\n\nThe npm CLI tarball digests and opencode-cli source input were resolved by the CLI update workflow, and build/bin routing was computed from the validation matrix.')"
+          fi
+          echo "url=$pr_url" >> "$GITHUB_OUTPUT"
+
+      - name: Enable pull request automerge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr merge --squash --delete-branch "${{ steps.pull-request.outputs.url }}"

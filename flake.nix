@@ -7,6 +7,11 @@
     # renovate: datasource=git-refs depName=NixOS/nixpkgs
     nixpkgs.url = "github:NixOS/nixpkgs/082643466abda56ec087bdb1279e1e1777d9c5ca";
     flake-parts.url = "github:hercules-ci/flake-parts";
+    # OpenCode source-build inputs. CLI and desktop are pinned independently so
+    # each update pipeline can move without forcing the other component's build
+    # or assets to change.
+    opencode-cli.url = "github:anomalyco/opencode/v2.6.1";
+    opencode-desktop.url = "github:anomalyco/opencode/v2.6.1";
     # nix-update 1.16.0 (still the version in nixpkgs) cannot update flakes with
     # Nix 2.35: `nix flake metadata` no longer copies a dirty tree into the
     # store, so the hash updater fails before building. 1.17.0 switched to
@@ -42,14 +47,18 @@
           mekhq = pkgs.callPackage ./packages/mekhq/default.nix { };
           constructcraft = pkgs.callPackage ./packages/constructcraft/default.nix { };
           solidcraft = pkgs.callPackage ./packages/solidcraft/default.nix { };
-          # OpenCode stable - official binaries only
-          opencodePackages = import ./packages/opencode/default.nix {
+          # OpenCode CLI/desktop are split into independent update pipelines
+          # (separate source inputs, assets, routing, and workflows).
+          # aarch64-linux is intentionally out of scope for now.
+          opencodeSupported = system == "x86_64-linux" || system == "aarch64-darwin";
+          opencodeCliPackages = import ./packages/opencode/cli.nix {
             inherit pkgs system;
+            opencodeInput = inputs.opencode-cli;
           };
-          # Upstream publishes the desktop app for these two systems only. The
-          # CLI is built everywhere; the desktop attribute is simply absent
-          # elsewhere so nothing tries to realise it.
-          opencodeDesktopSupported = system == "x86_64-linux" || system == "aarch64-darwin";
+          opencodeDesktopPackages = import ./packages/opencode/desktop.nix {
+            inherit pkgs system;
+            opencodeInput = inputs.opencode-desktop;
+          };
           artcraftPackages = import ./packages/artcraft/default.nix { inherit pkgs; };
           craft-fonts = pkgs.callPackage ./packages/artcraft/fonts.nix { };
 
@@ -73,10 +82,9 @@
           }
           // artcraftPackages
           // { inherit craft-fonts; }
-          // { inherit (opencodePackages) opencode; }
-          // pkgs.lib.optionalAttrs opencodeDesktopSupported {
-            inherit (opencodePackages) opencode-desktop;
-          };
+          // pkgs.lib.optionalAttrs opencodeSupported (
+            opencodeCliPackages // opencodeDesktopPackages
+          );
 
           devShells = {
             default = pkgs.mkShell {

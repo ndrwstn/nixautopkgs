@@ -11,20 +11,66 @@ from source for Apple Silicon Darwin (`aarch64-darwin`) and Linux (`aarch64-linu
 
 ## OpenCode
 
-OpenCode is packaged from the official prebuilt release artifacts:
+OpenCode's CLI and desktop application are packaged and updated independently:
 
 - `opencode`: OpenCode CLI
 - `opencode-desktop`: OpenCode desktop application
 
-There are no separate V1 packages or source-build routes. Official artifacts are used because
-the upstream macOS signatures and desktop notarization cannot be reproduced byte-for-byte in a
-local Nix build.
+Each component prefers a source build from its pinned upstream flake input
+(`opencode-cli` or `opencode-desktop`) and falls back to the official prebuilt artifact only when
+the source build cannot be validated on a system. Routing is machine-managed per component:
 
-Supported systems:
+- `packages/opencode/cli-routing.json`
+- `packages/opencode/desktop-routing.json`
 
-- `aarch64-darwin`
-- `aarch64-linux`
-- `x86_64-linux`
+Explicit package variants are exposed for validation:
+
+- `opencode-cli-build`, `opencode-cli-bin`
+- `opencode-desktop-build`, `opencode-desktop-bin`
+
+Supported systems for now are `aarch64-darwin` and `x86_64-linux`. `aarch64-linux` is intentionally
+out of scope until there is a system to validate it on.
+
+The desktop binary fallback uses the current Rust/Rune release artifacts: the macOS app zip and
+the Linux `.tar.zst` tree. The official macOS artifact remains signed and notarized.
+
+### Validation and maintenance
+
+The CLI and desktop updates run in separate workflows and open separate PRs:
+
+- `.github/workflows/opencode-cli-update.yml` polls the CLI update API every 30 minutes.
+- `.github/workflows/opencode-desktop-update.yml` checks the desktop release daily and can be
+  dispatched manually.
+
+Each workflow updates its component's assets and upstream input pin, validates build/bin routes,
+computes routing, and opens an update PR. CLI updates can merge without waiting for desktop
+validation.
+
+Desktop source builds on `aarch64-darwin` are not compiled on GitHub runners. When Darwin routes
+to `build`, the desktop PR is not automerged; validate locally on an Apple Silicon Mac before
+merging:
+
+```sh
+scripts/validate-opencode-desktop-darwin.sh
+```
+
+If the local source build succeeds after starting from the `bin` route, promote routing with:
+
+```sh
+scripts/validate-opencode-desktop-darwin.sh --promote-routing
+```
+
+and commit the resulting `packages/opencode/desktop-routing.json` change to the PR branch. If a
+local source build fails, leave or change the Darwin desktop route to `bin`.
+
+Manual update / check commands:
+
+```sh
+./.github/scripts/check-opencode-cli.sh
+./.github/scripts/check-opencode-desktop.sh
+./.github/scripts/run-opencode-cli-checks.sh aarch64-darwin result.json
+./.github/scripts/run-opencode-desktop-checks.sh aarch64-darwin result.json
+```
 
 ## ArtCraft
 
@@ -55,26 +101,6 @@ trademarked and is retained only as part of the corresponding unmodified applica
 `craft-fonts` is also available as a standalone font package. `craft-libs` is not exposed as a
 user-facing package because it is an upstream Rust build dependency rather than an application or
 runtime library.
-
-The package is deterministic: `packages/opencode/assets.json` pins the CLI and desktop versions,
-URLs, and hashes. A failed fetch or hash mismatch fails loudly.
-
-### Maintenance
-
-`.github/workflows/opencode-update.yml` polls OpenCode's official update API every 30 minutes,
-opens an update PR, validates all supported systems, and enables automerge.
-
-Manual update:
-
-```sh
-./.github/scripts/check-opencode.sh
-```
-
-Checks can be run for an individual system with:
-
-```sh
-./.github/scripts/run-opencode-checks.sh aarch64-darwin result.json
-```
 
 ## ConstructCraft
 

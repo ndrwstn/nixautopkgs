@@ -472,7 +472,8 @@ targets, or reporting changes.
 | `constructcraft-checks`       | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches      | `packages/constructcraft/**`, `flake.*`, self   | `constructcraft` + `ccad` × 3 systems        | check runs                 | —                |
 | `solidcraft-checks`           | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches      | `packages/solidcraft/**`, `flake.*`, self       | `solidcraft` + `solidcraft-cli` × 3 systems  | check runs                 | —                |
 | `cleverswitch-checks`         | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches      | `packages/cleverswitch/**`, `flake.*`, self     | `cleverswitch` × 3 systems                   | check runs                 | —                |
-| `opencode-update`             | `schedule`, `workflow_dispatch`                  | none                                     | n/a                                             | CLI + desktop × 3 systems                    | own PR                     | self (exception) |
+| `opencode-cli-update`         | `schedule`, `workflow_dispatch`                  | none                                     | n/a                                             | CLI build/bin × 2 systems                               | own PR                     | self (exception)                    |
+| `opencode-desktop-update`     | `schedule`, `workflow_dispatch`                  | none                                     | n/a                                             | desktop build/bin × 2 systems (Darwin source eval only) | own PR                     | self (local gate when Darwin build) |
 | `cache-warm`                  | `push` (master), `schedule`, `workflow_dispatch` | `master` ref only (job `if` + assertion) | workflow, scripts, `flake.*`, `packages/**`     | all `packages.x86_64-linux`                  | none (Cachix pin)          | —                |
 
 Families with no Shape B coverage today: `gcs`, `clamav`, `television`, `mlx`,
@@ -486,12 +487,12 @@ can break any of them with nothing reporting.
 Gap between the inventory and the model. This section is allowed to shrink; it is
 the migration list, not a permanent record.
 
-| Gap                                                          | Target                                                        | Rule  |
-| ------------------------------------------------------------ | ------------------------------------------------------------- | ----- |
-| Fixers build 1 platform, checks build 3                      | decide one platform set per family                            | R8    |
-| No Shape B for gcs/clamav/television/mlx/ocrit/agent-browser | add, or accept the gap and keep the fixer as the only verdict | R1    |
-| `opencode-update` merges its own PR                          | gate the merge step during its validation period              | R2    |
-| `renovate.json` `automerge`                                  | `true` for nixpkgs and solidcraft; flip others once validated | Model |
+| Gap                                                             | Target                                                                                            | Rule  |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----- |
+| Fixers build 1 platform, checks build 3                         | decide one platform set per family                                                                | R8    |
+| No Shape B for gcs/clamav/television/mlx/ocrit/agent-browser    | add, or accept the gap and keep the fixer as the only verdict                                     | R1    |
+| `opencode-cli-update` / `opencode-desktop-update` merge own PRs | gate merge steps during validation; desktop requires local Darwin validation when routed to build | R2    |
+| `renovate.json` `automerge`                                     | `true` for nixpkgs and solidcraft; flip others once validated                                     | Model |
 
 ---
 
@@ -499,12 +500,14 @@ the migration list, not a permanent record.
 
 Each exception names the guard that makes it safe.
 
-- **`opencode-update` merges its own PR.** It creates the branch and PR itself, so
-  there is no Renovate PR for `automerge` to govern. Today the guard is
-  `needs.discover.outputs.changed == 'true'` plus a green validate matrix; it does
-  not assert that the candidate SHA still equals the PR head before merging.
-  During its validation period, gate the merge step directly instead of relying
-  on `renovate.json`.
+- **`opencode-cli-update` and `opencode-desktop-update` merge their own PRs.** They
+  create their branches and PRs themselves, so there is no Renovate PR for
+  `automerge` to govern. Today the guard is `needs.discover.outputs.changed == 'true'`
+  plus a green validate matrix / resolved routing; it does not assert that the
+  candidate SHA still equals the PR head before merging. During the validation
+  period, gate the merge step directly instead of relying on `renovate.json`. The
+  desktop workflow additionally withholds automerge when `aarch64-darwin` routes to
+  `build`, requiring local source-build validation.
 
 - **`cache-warm` runs on a schedule, `master` pushes, and `workflow_dispatch`.**
   `workflow_dispatch` is accepted only on `refs/heads/master` (job-level `if`
