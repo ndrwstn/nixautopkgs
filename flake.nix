@@ -5,7 +5,7 @@
     # NOTE: nixpkgs-unstable required for packages to build
     # Pinned to November 21, 2026 (93a9ed0a866099a230ed5146a5bb7d16fd5c9b14) - provides Go 1.27.3 and pnpm_11
     # renovate: datasource=git-refs depName=NixOS/nixpkgs
-    nixpkgs.url = "github:NixOS/nixpkgs/082643466abda56ec087bdb1279e1e1777d9c5ca";
+    nixpkgs.url = "github:NixOS/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575";
     flake-parts.url = "github:hercules-ci/flake-parts";
     # OpenCode source-build inputs. CLI and desktop are pinned independently so
     # each update pipeline can move without forcing the other component's build
