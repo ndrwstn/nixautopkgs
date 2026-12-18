@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   cache-warm:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 360
     # workflow_dispatch can select a branch; only master may move the pin.
     if: github.ref == 'refs/heads/master'
