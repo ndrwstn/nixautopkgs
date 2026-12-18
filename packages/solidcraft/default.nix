@@ -25,7 +25,7 @@
 }:
 
 let
-  version = "0.66.0";
+  version = "0.67.1";
   shortVersion = lib.head (lib.splitString "-" version);
   isLinux = stdenv.hostPlatform.isLinux;
   runtimeLibs = lib.optionals isLinux [
