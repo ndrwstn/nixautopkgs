@@ -19,7 +19,7 @@ buildPythonApplication rec {
     owner = "MikalaiBarysevich";
     repo = "CleverSwitch";
     rev = "v${version}";
-    hash = "sha256-FuZID+48JinMzrYeQubkl5Z9YDdLnkGFJ7X0U9++6OQ=";
+    hash = "sha256-yRxvLhRXnzJtPpmide2dCpyMbOnkmkxAL0YMjBbORIY=";
   };
 
   nativeBuildInputs = [
