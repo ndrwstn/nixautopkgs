@@ -8,7 +8,7 @@ on:
     branches: [master]
     paths:
       - "packages/mlx/default.nix"
-      - "packages/mlx-lm/default.nix"
+      - ".github/actions/setup-nix/action.yml"
       - ".github/scripts/report-status.sh"
       - ".github/workflows/mlx-hash-update-darwin.yml"
 
@@ -17,17 +17,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  update-mlx-hashes:
+  update-mlx:
     # Only this package's Renovate branches. `update/` alone would also match
     # action-digest bumps, which touch every workflow file.
-    if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      (startsWith(github.head_ref, 'update/mlx-') ||
-       startsWith(github.head_ref, 'update/mlx-lm-'))
+    if: ((startsWith(github.head_ref, 'update/mlx-') && !startsWith(github.head_ref, 'update/mlx-lm-'))) && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: macos-26
     permissions:
       contents: write
       statuses: write
+      actions: write
 
     steps:
       - name: Checkout PR branch
@@ -37,15 +35,8 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
-
-      - name: Setup Nix cache
-        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
-        with:
-          name: nixautopkgs
-          # darwin-only: nothing here is consumed on the NixOS machines
-          skipPush: true
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
 
       - name: Assert Renovate branch context
         run: |
@@ -55,52 +46,14 @@ jobs:
           [[ "${GITHUB_HEAD_REF}" == update/* ]]
           [[ "${{ github.event.pull_request.head.repo.full_name }}" == "${{ github.repository }}" ]]
 
-      - name: Detect package paths updated in PR
-        id: detect-packages
-        run: |
-          git fetch origin "${{ github.base_ref }}:${{ github.base_ref }}"
-          CHANGED_FILES="$(git diff --name-only "${{ github.base_ref }}...HEAD")"
-
-          echo "Changed files:"
-          printf '%s\n' "$CHANGED_FILES"
-
-          run_mlx=false
-          run_mlx_lm=false
-
-          if printf '%s\n' "$CHANGED_FILES" | grep -qx "packages/mlx/default.nix"; then
-            run_mlx=true
-          fi
-
-          if printf '%s\n' "$CHANGED_FILES" | grep -qx "packages/mlx-lm/default.nix"; then
-            run_mlx_lm=true
-          fi
-
-          echo "run_mlx=$run_mlx" >> "$GITHUB_OUTPUT"
-          echo "run_mlx_lm=$run_mlx_lm" >> "$GITHUB_OUTPUT"
-
       - name: Update mlx hashes
-        if: steps.detect-packages.outputs.run_mlx == 'true'
         run: nix run .#nix-update -- --flake --version=skip mlx
 
-      - name: Update mlx-lm hashes
-        if: steps.detect-packages.outputs.run_mlx_lm == 'true'
-        run: nix run .#nix-update -- --flake --version=skip mlx-lm
-
       - name: Build mlx package
-        if: steps.detect-packages.outputs.run_mlx == 'true' || steps.detect-packages.outputs.run_mlx_lm == 'true'
         run: nix build .#mlx
-
-      - name: Build mlx-lm package
-        if: steps.detect-packages.outputs.run_mlx == 'true' || steps.detect-packages.outputs.run_mlx_lm == 'true'
-        run: nix build .#mlx-lm
 
       - name: Commit and push changes
         run: |
-          if [[ "${{ steps.detect-packages.outputs.run_mlx }}" != "true" && "${{ steps.detect-packages.outputs.run_mlx_lm }}" != "true" ]]; then
-            echo "No updateable package paths changed in PR"
-            exit 0
-          fi
-
           if [[ -z "$(git status --porcelain)" ]]; then
             echo "No hash changes detected"
             exit 0
@@ -108,18 +61,24 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add packages/mlx/default.nix packages/mlx-lm/default.nix
-          git commit -m "chore: update mlx package hashes"
+          git add packages/mlx
+          git commit -m "chore: update mlx hashes"
           git push
+
+      - name: Dispatch mlx checks for the updated branch
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run mlx-checks.yml --ref "$GITHUB_HEAD_REF" || echo "check dispatch skipped"
 
       - name: Report success on the pushed commit
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./.github/scripts/report-status.sh success "hash-update/mlx" "built mlx and mlx-lm on aarch64-darwin"
+        run: ./.github/scripts/report-status.sh success "update/mlx" "built mlx on aarch64-darwin"
 
       - name: Report failure on the evaluated commit
         if: failure()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./.github/scripts/report-status.sh failure "hash-update/mlx" "hash refresh or build failed" || true
+        run: ./.github/scripts/report-status.sh failure "update/mlx" "hash refresh or build failed" || true

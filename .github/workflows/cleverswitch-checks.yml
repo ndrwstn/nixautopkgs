@@ -10,6 +10,7 @@ on:
   pull_request_target:
     branches: [master]
     paths:
+      - ".github/actions/setup-nix/action.yml"
       - "packages/cleverswitch/**"
       - "flake.nix"
       - "flake.lock"
@@ -49,15 +50,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
-
-      - name: Setup Nix cache
-        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
-        with:
-          name: nixautopkgs
-          # cache-warm is the only publisher; CI only substitutes
-          skipPush: true
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
 
       - name: Evaluate CleverSwitch package
         run: |

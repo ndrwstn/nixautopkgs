@@ -1,0 +1,37 @@
+name: Renovate mapping policy
+
+on:
+  # Read-only validation of the package -> updater -> checks mapping. It uses
+  # pull_request_target for the same reason the package checks do: fork/PR
+  # trigger approvals would otherwise leave the job pending forever.
+  workflow_dispatch:
+  pull_request_target:
+    branches: [master]
+    paths:
+      - "renovate.json"
+      - "packages/**"
+      - ".github/actions/**"
+      - ".github/scripts/check-renovate-mapping.sh"
+      - ".github/workflows/**"
+
+concurrency:
+  group: renovate-policy-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+
+      - name: Check Renovate mapping
+        run: ./.github/scripts/check-renovate-mapping.sh

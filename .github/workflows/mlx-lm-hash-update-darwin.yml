@@ -1,4 +1,4 @@
-name: Update ocrit hashes on Renovate PRs (Darwin)
+name: Update mlx-lm hashes on Renovate PRs (Darwin)
 
 on:
   # Updaters stay on pull_request_target: a push made with GITHUB_TOKEN cannot
@@ -7,23 +7,25 @@ on:
   pull_request_target:
     branches: [master]
     paths:
-      - "packages/ocrit/default.nix"
+      - "packages/mlx-lm/default.nix"
+      - ".github/actions/setup-nix/action.yml"
       - ".github/scripts/report-status.sh"
-      - ".github/workflows/renovate-hash-update-darwin.yml"
+      - ".github/workflows/mlx-lm-hash-update-darwin.yml"
 
 concurrency:
-  group: renovate-hash-update-darwin-${{ github.head_ref || github.ref }}
+  group: mlx-lm-hash-update-darwin-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  update-ocrit-hashes:
+  update-mlx-lm:
     # Only this package's Renovate branches. `update/` alone would also match
     # action-digest bumps, which touch every workflow file.
-    if: startsWith(github.head_ref, 'update/insidegui-ocrit') && github.event.pull_request.head.repo.full_name == github.repository
+    if: startsWith(github.head_ref, 'update/mlx-lm-') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: macos-26
     permissions:
       contents: write
       statuses: write
+      actions: write
 
     steps:
       - name: Checkout PR branch
@@ -33,15 +35,8 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
-
-      - name: Setup Nix cache
-        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
-        with:
-          name: nixautopkgs
-          # darwin-only: nothing here is consumed on the NixOS machines
-          skipPush: true
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
 
       - name: Assert Renovate branch context
         run: |
@@ -51,11 +46,11 @@ jobs:
           [[ "${GITHUB_HEAD_REF}" == update/* ]]
           [[ "${{ github.event.pull_request.head.repo.full_name }}" == "${{ github.repository }}" ]]
 
-      - name: Update ocrit hashes
-        run: nix run .#nix-update -- --flake --version=skip ocrit
+      - name: Update mlx-lm hashes
+        run: nix run .#nix-update -- --flake --version=skip mlx-lm
 
-      - name: Build ocrit package
-        run: nix build .#ocrit
+      - name: Build mlx-lm package
+        run: nix build .#mlx-lm
 
       - name: Commit and push changes
         run: |
@@ -66,18 +61,24 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add packages/ocrit/default.nix
-          git commit -m "chore: update ocrit hashes"
+          git add packages/mlx-lm
+          git commit -m "chore: update mlx-lm hashes"
           git push
+
+      - name: Dispatch mlx-lm checks for the updated branch
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run mlx-lm-checks.yml --ref "$GITHUB_HEAD_REF" || echo "check dispatch skipped"
 
       - name: Report success on the pushed commit
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./.github/scripts/report-status.sh success "hash-update/ocrit" "built ocrit on aarch64-darwin"
+        run: ./.github/scripts/report-status.sh success "update/mlx-lm" "built mlx-lm on aarch64-darwin"
 
       - name: Report failure on the evaluated commit
         if: failure()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./.github/scripts/report-status.sh failure "hash-update/ocrit" "hash refresh or build failed" || true
+        run: ./.github/scripts/report-status.sh failure "update/mlx-lm" "hash refresh or build failed" || true

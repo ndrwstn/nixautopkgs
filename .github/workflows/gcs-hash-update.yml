@@ -1,0 +1,84 @@
+name: Update gcs hashes on Renovate PRs
+
+on:
+  # Updaters stay on pull_request_target: a push made with GITHUB_TOKEN cannot
+  # start workflows, but a pull_request trigger would instead park a run in the
+  # approval-required state, which never executes and keeps the PR pending.
+  pull_request_target:
+    branches: [master]
+    paths:
+      - "packages/gcs/default.nix"
+      - ".github/actions/setup-nix/action.yml"
+      - ".github/scripts/report-status.sh"
+      - ".github/workflows/gcs-hash-update.yml"
+
+concurrency:
+  group: gcs-hash-update-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update-gcs:
+    # Only this package's Renovate branches. `update/` alone would also match
+    # action-digest bumps, which touch every workflow file.
+    if: startsWith(github.head_ref, 'update/richardwilkes-gcs') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      statuses: write
+      actions: write
+
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+
+      - name: Assert Renovate branch context
+        run: |
+          echo "head_ref=${GITHUB_HEAD_REF}"
+          echo "head_repo=${{ github.event.pull_request.head.repo.full_name }}"
+          echo "base_repo=${{ github.repository }}"
+          [[ "${GITHUB_HEAD_REF}" == update/* ]]
+          [[ "${{ github.event.pull_request.head.repo.full_name }}" == "${{ github.repository }}" ]]
+
+      - name: Update gcs hashes
+        run: nix run .#nix-update -- --flake --version=skip gcs
+
+      - name: Build gcs package
+        run: nix build .#gcs
+
+      - name: Commit and push changes
+        run: |
+          if [[ -z "$(git status --porcelain)" ]]; then
+            echo "No hash changes detected"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add packages/gcs
+          git commit -m "chore: update gcs hashes"
+          git push
+
+      - name: Dispatch gcs checks for the updated branch
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run gcs-checks.yml --ref "$GITHUB_HEAD_REF" || echo "check dispatch skipped"
+
+      - name: Report success on the pushed commit
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./.github/scripts/report-status.sh success "update/gcs" "built gcs on x86_64-linux"
+
+      - name: Report failure on the evaluated commit
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./.github/scripts/report-status.sh failure "update/gcs" "hash refresh or build failed" || true

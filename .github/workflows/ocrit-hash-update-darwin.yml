@@ -1,0 +1,84 @@
+name: Update ocrit hashes on Renovate PRs (Darwin)
+
+on:
+  # Updaters stay on pull_request_target: a push made with GITHUB_TOKEN cannot
+  # start workflows, but a pull_request trigger would instead park a run in the
+  # approval-required state, which never executes and keeps the PR pending.
+  pull_request_target:
+    branches: [master]
+    paths:
+      - "packages/ocrit/default.nix"
+      - ".github/actions/setup-nix/action.yml"
+      - ".github/scripts/report-status.sh"
+      - ".github/workflows/ocrit-hash-update-darwin.yml"
+
+concurrency:
+  group: ocrit-hash-update-darwin-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update-ocrit:
+    # Only this package's Renovate branches. `update/` alone would also match
+    # action-digest bumps, which touch every workflow file.
+    if: startsWith(github.head_ref, 'update/insidegui-ocrit') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-26
+    permissions:
+      contents: write
+      statuses: write
+      actions: write
+
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+
+      - name: Assert Renovate branch context
+        run: |
+          echo "head_ref=${GITHUB_HEAD_REF}"
+          echo "head_repo=${{ github.event.pull_request.head.repo.full_name }}"
+          echo "base_repo=${{ github.repository }}"
+          [[ "${GITHUB_HEAD_REF}" == update/* ]]
+          [[ "${{ github.event.pull_request.head.repo.full_name }}" == "${{ github.repository }}" ]]
+
+      - name: Update ocrit hashes
+        run: nix run .#nix-update -- --flake --version=skip ocrit
+
+      - name: Build ocrit package
+        run: nix build .#ocrit
+
+      - name: Commit and push changes
+        run: |
+          if [[ -z "$(git status --porcelain)" ]]; then
+            echo "No hash changes detected"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add packages/ocrit/default.nix
+          git commit -m "chore: update ocrit hashes"
+          git push
+
+      - name: Dispatch ocrit checks for the updated branch
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run ocrit-checks.yml --ref "$GITHUB_HEAD_REF" || echo "check dispatch skipped"
+
+      - name: Report success on the pushed commit
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./.github/scripts/report-status.sh success "update/ocrit" "built ocrit on aarch64-darwin"
+
+      - name: Report failure on the evaluated commit
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./.github/scripts/report-status.sh failure "update/ocrit" "hash refresh or build failed" || true

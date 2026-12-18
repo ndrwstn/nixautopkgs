@@ -18,6 +18,7 @@
   "branchPrefix": "update/",
   "branchTopic": "{{depNameSanitized}}-{{newVersion}}",
   "fetchChangeLogs": "pr",
+  "platformAutomerge": false,
   "rebaseWhen": "conflicted",
   "customManagers": [
     {
@@ -87,6 +88,42 @@
     },
     {
       "customType": "regex",
+      "description": "Update mlx version in packages/mlx/default.nix",
+      "managerFilePatterns": ["/^packages/mlx/default\\.nix$/"],
+      "matchStrings": ["version = \"(?<currentValue>.*?)\";"],
+      "datasourceTemplate": "pypi",
+      "depNameTemplate": "mlx",
+      "extractVersionTemplate": "^(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Update mlx-lm version in packages/mlx-lm/default.nix",
+      "managerFilePatterns": ["/^packages/mlx-lm/default\\.nix$/"],
+      "matchStrings": ["version = \"(?<currentValue>.*?)\";"],
+      "datasourceTemplate": "pypi",
+      "depNameTemplate": "mlx-lm",
+      "extractVersionTemplate": "^(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Update ClamAV version in packages/clamav/default.nix",
+      "managerFilePatterns": ["/^packages/clamav/default\\.nix$/"],
+      "matchStrings": ["version = \"(?<currentValue>.*?)\";"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "Cisco-Talos/clamav",
+      "extractVersionTemplate": "^clamav-(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Update MekHQ version in packages/mekhq/default.nix",
+      "managerFilePatterns": ["/^packages/mekhq/default\\.nix$/"],
+      "matchStrings": ["version = \"(?<currentValue>.*?)\";"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "MegaMek/mekhq",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
       "description": "Update SolidCraft version in packages/solidcraft/default.nix",
       "managerFilePatterns": ["/^packages/solidcraft/default\\.nix$/"],
       "matchStrings": ["version = \"(?<currentValue>.*?)\";"],
@@ -111,28 +148,28 @@
     {
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["MikalaiBarysevich/CleverSwitch"],
-      "automerge": false,
+      "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash"
     },
     {
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["vercel-labs/agent-browser"],
-      "automerge": false,
+      "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash"
     },
     {
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["richardwilkes/gcs"],
-      "automerge": false,
+      "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash"
     },
     {
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["alexpasmantier/television"],
-      "automerge": false,
+      "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash"
     },
@@ -155,7 +192,40 @@
       ],
       "groupName": "ArtCraft suite",
       "groupSlug": "artcraft-suite",
-      "automerge": false,
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash"
+    },
+    {
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["mlx"],
+      "branchTopic": "mlx-{{newVersion}}",
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash"
+    },
+    {
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["mlx-lm"],
+      "branchTopic": "mlx-lm-{{newVersion}}",
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash"
+    },
+    {
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["Cisco-Talos/clamav"],
+      "branchTopic": "clamav-{{newVersion}}",
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash"
+    },
+    {
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["MegaMek/mekhq"],
+      "branchTopic": "mekhq-{{newVersion}}",
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)(?:\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?)?$",
+      "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash"
     },
