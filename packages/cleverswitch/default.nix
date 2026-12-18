@@ -12,7 +12,7 @@ let
 in
 buildPythonApplication rec {
   pname = "cleverswitch";
-  version = "2.2.13";
+  version = "2.3.0";
   pyproject = true;
 
   src = fetchFromGitHub {
