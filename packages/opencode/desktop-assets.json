@@ -2,16 +2,16 @@
   "desktop": {
     "aarch64-darwin": {
       "archiveType": "zip",
-      "hash": "sha256-xXyXgqnA+CEyLndwHkbgT0EaAb+5q2B6q49P0d8vaNk=",
+      "hash": "sha256-nf+rILvZmwQei11xDx6gTX26GzZ5Un54vhq/Z8UvVY4=",
       "name": "opencode-desktop-mac-arm64.zip",
-      "url": "https://opencode.ai/files/bin/2.6.1/opencode-desktop-mac-arm64.zip"
+      "url": "https://opencode.ai/files/bin/2.6.3/opencode-desktop-mac-arm64.zip"
     },
     "x86_64-linux": {
       "archiveType": "tar.zst",
-      "hash": "sha256-Oe/wW4XxqHi4Pn4RAHbg/v8g7gUOioWlWpNKxn0konY=",
+      "hash": "sha256-zAOqBPOus+BClFOTvVL7pSd9zdrE0CA4JomLKhdHNtE=",
       "name": "opencode-desktop-linux-x86_64.tar.zst",
-      "url": "https://opencode.ai/files/bin/2.6.1/opencode-desktop-linux-x86_64.tar.zst"
+      "url": "https://opencode.ai/files/bin/2.6.3/opencode-desktop-linux-x86_64.tar.zst"
     }
   },
-  "desktopVersion": "2.6.1"
+  "desktopVersion": "2.6.3"
 }
