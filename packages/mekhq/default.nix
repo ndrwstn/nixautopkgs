@@ -164,7 +164,7 @@ stdenv.mkDerivation {
 
   src = fetchurl {
     url = "https://github.com/MegaMek/mekhq/releases/download/v${version}/MekHQ-${version}.tar.gz";
-    hash = "sha256-/sct9rWSRSNW6xjCwAhenv8VbM+0Ync3V7IElKkeRz8=";
+    hash = "sha256-eVzcJAq/XGVVxLwDPab6C/CyTTZ0fJLTxekTPmEE72Q=";
   };
 
   # NOTE: the tarball's top-level directory is `MekHQ-0.51.00`, deliberately
