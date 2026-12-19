@@ -12,14 +12,14 @@ let
 in
 buildPythonApplication rec {
   pname = "cleverswitch";
-  version = "2.2.13";
+  version = "2.3.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "MikalaiBarysevich";
     repo = "CleverSwitch";
     rev = "v${version}";
-    hash = "sha256-FuZID+48JinMzrYeQubkl5Z9YDdLnkGFJ7X0U9++6OQ=";
+    hash = "sha256-yRxvLhRXnzJtPpmide2dCpyMbOnkmkxAL0YMjBbORIY=";
   };
 
   nativeBuildInputs = [
