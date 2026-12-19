@@ -28,9 +28,14 @@ for item in "$dest"/*; do
 done
 
 # Campaign saves are user-writable (MekHQ autosaves here); seed once and
-# strip the read-only permissions inherited from the nix store copy.
+# strip the read-only permissions inherited from the nix store copy. Some
+# suite builds ship no sample campaigns, so start with an empty directory.
 if [ ! -e "$state/campaigns" ]; then
-    cp -R "$dest/campaigns" "$state/campaigns"
+    if [ -d "$dest/campaigns" ]; then
+        cp -R "$dest/campaigns" "$state/campaigns"
+    else
+        mkdir -p "$state/campaigns"
+    fi
     chmod -R u+w "$state/campaigns"
 fi
 

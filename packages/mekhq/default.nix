@@ -191,7 +191,13 @@ stdenv.mkDerivation {
       # Install everything the launchers and apps need at runtime. Windows
       # launchers (.exe/.bat), Gradle start scripts (bin/), stale bundled
       # logs/ and root-level duplicate jars are intentionally left behind.
-      mv lib data docs campaigns mmconf LICENSE LICENSE.assets LICENSE.code "$dest"/
+      mv lib data docs mmconf LICENSE LICENSE.assets LICENSE.code "$dest"/
+      # Upstream stopped shipping the sample campaigns directory in some
+      # suite builds; install it when present and let the wrapper seed an
+      # empty writable directory otherwise.
+      if [ -d campaigns ]; then
+        mv campaigns "$dest"/
+      fi
       [ -f sentry.properties ] && cp -p sentry.properties "$dest"/ || true
 
       mkdir -p "$out/bin"
