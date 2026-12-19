@@ -8,15 +8,19 @@ let
   excluded = lib.filter (name: name != "") (lib.splitString " " exclude);
   packages = builtins.removeAttrs flake.packages.${system} excluded;
   outputs = builtins.attrValues packages;
+  # Several flake attrs can point at the same derivation (for example
+  # opencode and opencode-cli-build). Deduplicate store paths before making
+  # symlinks; a second ln -s for the same basename would follow the existing
+  # symlink into the read-only store path and fail with EACCES.
+  paths = lib.unique (map toString outputs);
+  names = map baseNameOf paths;
 in
+assert lib.assertMsg (builtins.length (lib.unique names) == builtins.length names)
+  "cache-root: multiple package outputs share a store-path basename";
 pkgs.runCommand "nixautopkgs-${system}-cache-root" { } ''
   mkdir -p "$out"
   ${lib.concatMapStringsSep "\n" (
-    p:
-    let
-      path = toString p;
-      name = lib.escapeShellArg (baseNameOf path);
-    in
-    "ln -s ${lib.escapeShellArg path} \"$out\"/${name}"
-  ) outputs}
+    path:
+    "ln -s ${lib.escapeShellArg path} \"$out\"/${lib.escapeShellArg (baseNameOf path)}"
+  ) paths}
 ''
