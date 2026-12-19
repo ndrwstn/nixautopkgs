@@ -10,7 +10,7 @@
 }:
 
 let
-  version = "0.51.0";
+  version = "0.51.01.16";
 
   # The upstream MekHQ release tarball bundles the entire MegaMek suite: the
   # three application jars plus shared dependencies under lib/, game data for
