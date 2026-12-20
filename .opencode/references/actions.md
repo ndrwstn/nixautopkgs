@@ -44,7 +44,7 @@ Consequences that drive every rule below:
 3. **A `GITHUB_TOKEN` push that updates a PR creates `pull_request` runs in
    approval-required state.** They never execute, and they hold the PR pending,
    so Renovate will not merge. `pull_request_target` runs are fully suppressed
-   for the same push, which is why every workflow here uses that event.
+   for the same push, which is why every PR/updater workflow here uses that event.
 4. Therefore **workflow B cannot validate workflow A's push** — not with a
    different event, not with a shared concurrency group, not with `paths`. The
    only ways across are a non-`GITHUB_TOKEN` credential, a `workflow_dispatch`,
@@ -60,40 +60,72 @@ Consequences that drive every rule below:
 
 ## Model
 
-A package family is one derivation plus the inputs it reads. Each family gets two
-workflows at most, split by branch class:
+A package family is one derivation plus the inputs it reads. Renovate-managed
+packages under `packages/<pkg>/` get a paired set of workflows, split by branch
+class:
 
-| Shape       | Trigger                                     | Covers                       | Does                                         |
-| ----------- | ------------------------------------------- | ---------------------------- | -------------------------------------------- |
-| A — updater | `pull_request_target`                       | `update/*` only              | refresh → build → push → status → dispatch B |
-| B — checks  | `pull_request_target` + `workflow_dispatch` | everything except `update/*` | build every target on every platform         |
+| Shape         | Workflow                                    | Trigger                                      | Covers                                     | Does                                                          |
+| ------------- | ------------------------------------------- | -------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| A — updater   | `<pkg>-hash-update*.yml`                    | `pull_request_target`                        | that package's `update/<owner>-<pkg>*` PRs | refresh hashes/locks → build → push branch → status → dispatch checks |
+| B — checks    | `<pkg>-checks.yml`                          | `pull_request_target` + `workflow_dispatch`  | human PRs, flake bumps, manual validation  | build declared outputs on the workflow matrix                 |
 
-Only Shape A may write. Only Shape A reports on `update/*`. Only Shape B reports
-on human branches and flake bumps. Neither reports on the other's class.
+Only Shape A may write to a PR branch. Only Shape A reports on `update/*`. Only
+Shape B reports on human branches and flake bumps. Neither reports on the
+other's class. Shape A and Shape B both set `skipPush: true` and carry no
+`CACHIX_AUTH_TOKEN`; they are read-only consumers of `nixautopkgs`.
 
-Both shapes use `pull_request_target`. On `pull_request`, a bot push would park
-an approval-required run that never executes and keeps the PR pending; the
-`update/*` skip in Shape B does not help, because the run object is created
-before any `if:` is evaluated.
+Two families are special:
+
+- **ArtCraft** is one shared A/B pair (`artcraft-hash-update.yml` /
+  `artcraft-checks.yml`) covering the 13 apps in `.github/artcraft-packages.txt`.
+- **OpenCode** has no Shape A/B pair. `opencode-cli-update.yml` and
+  `opencode-desktop-update.yml` run on schedules/workflow_dispatch, create and
+  merge their own PRs, and maintain component routing (see [Exceptions](#exceptions)).
+
+Two maintenance workflows sit outside the package shapes:
+
+- `renovate-policy.yml` runs `.github/scripts/check-renovate-mapping.sh` on PRs
+  touching the mapped paths and on `workflow_dispatch`; it enforces the
+  package ↔ custom manager ↔ updater ↔ checks mapping.
+- `cache-warm.yml` is the only Cachix publisher and pin owner. It runs on
+  relevant `master` pushes, every 6 hours, and master-only `workflow_dispatch`;
+  it builds every `packages.x86_64-linux` output minus `EXCLUDE_ATTRS`, pushes
+  each output to `nixautopkgs`, verifies narinfos, builds one meta-root closure,
+  and moves the `x86_64-linux-master` pin with `--keep-revisions 1` only after
+  all outputs verify. See [Exceptions](#exceptions).
+
+Both package shapes use `pull_request_target`. On `pull_request`, a bot push
+would park an approval-required run that never executes and keeps the PR
+pending; the `update/*` skip in Shape B does not help, because the run object is
+created before any `if:` is evaluated.
 
 Shape B is also triggered by Renovate's first push, on the unfixed commit. It
 skips `update/*` so it never reports on an intermediate state; Shape A dispatches
 it once the branch is fixed. `workflow_dispatch` is exempt from the
 `GITHUB_TOKEN` suppression, so that dispatch executes.
 
+The matrix in each checks workflow currently covers the platforms listed in
+[Inventory](#inventory); some packages are narrower than their flake exposure,
+as recorded in [Conformance](#conformance). Pushing to `master` and touching
+`flake.nix`/`flake.lock` also fires every checks workflow whose `paths` includes
+those files (R4) — adding a package therefore fans out to all existing checks.
+
 ### Merging belongs to Renovate
 
 The workflow never merges a Renovate PR. `automerge` in `renovate.json` is the
 switch:
 
-- `false` — the fixer still refreshes, builds, and pushes, and you merge by hand
-  once you have looked at it.
-- `true` — the fixer refreshes, builds, pushes, and posts its status; Renovate
-  merges once the branch is green on every platform.
+- `false` — the fixer still refreshes, builds, and pushes; a human verifies and
+  merges once the branch is green.
+- `true` — the fixer refreshes, builds, pushes, and posts its status plus the
+  checks dispatch; Renovate merges once the branch satisfies the repository's
+  checks/status policy.
 
-Currently `true` for `NixOS/nixpkgs` and `tangency-labs/solidcraft`; the other
-families are still manual. Flipping it is a deliberate `renovate.json` change,
-never a runtime decision.
+Current `renovate.json` sets `platformAutomerge: false`, and sets
+`automerge: true`, `automergeType: "pr"`, and `automergeStrategy: "squash"` for
+every package rule (all Renovate-managed dependencies, including `NixOS/nixpkgs`).
+Changing a rule to `false` is a deliberate `renovate.json` change, never a
+runtime decision.
 
 Renovate does not read the PR's `statusCheckRollup`. Its GitHub platform calls
 `GET /commits/<ref>/check-runs` and requires every run to be
@@ -111,7 +143,7 @@ never touch. The fixer must therefore leave a verdict on the SHA Renovate reads:
 ```sh
 gh api "repos/$GITHUB_REPOSITORY/statuses/$sha" \
   -f state=success \
-  -f context="hash-update/<family>" \
+  -f context="update/<pkg>" \
   -f description="built <targets> on <platforms>"
 ```
 
@@ -119,9 +151,10 @@ Post `success` only for a tree that was actually built, on every platform.
 Post `failure` on the evaluated head when the refresh or build fails, so an
 unfixed version bump cannot sit on a clean-looking PR.
 
-### What manual mode looks like
+### When a rule opts out of automerge
 
-Expected, and not a defect to repair:
+No Renovate-managed package currently sets `automerge: false`. If a rule is
+changed to `false`, this is expected and not a defect to repair:
 
 - The PR's pushed head has no check runs. The human is approving the content the
   fixer just built; that is the validation period.
@@ -414,8 +447,9 @@ is quietly unvalidated.
 `artcraft-hash-update.yml`, `artcraft-checks.yml`, and `README.md`, and the first
 two disagreed about how many packages to build.
 
-**Check.** The list lives in `.github/artcraft-packages.txt`; both ArtCraft
-workflows read it, and it is listed under `paths` so editing it re-runs them.
+**Check.** The list lives in `.github/artcraft-packages.txt` (currently 13
+apps); both ArtCraft workflows read it, and it is listed under `paths` so
+editing it re-runs them.
 
 ---
 
@@ -456,29 +490,47 @@ Append-only. Rules cite these; do not edit history, add entries.
 ## Inventory
 
 Current mapping. Regenerate this table whenever a workflow's trigger, `paths`,
-targets, or reporting changes.
+targets, or reporting changes. A full check should find exactly the 30 workflow
+files under `.github/workflows/`.
 
-| Workflow                      | Event                                            | Guard                                    | Paths                                           | Builds                                                  | Reports via                | Merge owner                         |
-| ----------------------------- | ------------------------------------------------ | ---------------------------------------- | ----------------------------------------------- | ------------------------------------------------------- | -------------------------- | ----------------------------------- |
-| `agent-browser-hash-update`   | `pull_request_target`                            | `update/` + same repo                    | derivation, scripts, self                       | `agent-browser` (1 platform)                            | status                     | Renovate                            |
-| `renovate-hash-update`        | `pull_request_target`                            | `update/` + same repo                    | gcs/clamav/television derivations, script, self | the three changed attrs (1 platform)                    | status                     | Renovate                            |
-| `renovate-hash-update-darwin` | `pull_request_target`                            | `update/` + same repo                    | ocrit derivation, script, self                  | `ocrit` (darwin)                                        | status                     | Renovate                            |
-| `mlx-hash-update-darwin`      | `pull_request_target`                            | `update/` + same repo                    | mlx, mlx-lm derivations, script, self           | `mlx`, `mlx-lm` (darwin)                                | status                     | Renovate                            |
-| `artcraft-hash-update`        | `pull_request_target`                            | `update/` + same repo                    | `packages/artcraft/**`, list, script, self      | 14 attrs (1 platform)                                   | status + dispatched checks | Renovate                            |
-| `constructcraft-hash-update`  | `pull_request_target`                            | `update/` + same repo                    | `packages/constructcraft/**`, script, self      | `constructcraft` + `ccad` (1 platform)                  | status + dispatched checks | Renovate                            |
-| `solidcraft-hash-update`      | `pull_request_target`                            | `update/` + same repo                    | `packages/solidcraft/**`, script, self          | `solidcraft` + `solidcraft-cli` (1 platform)            | status + dispatched checks | Renovate                            |
-| `cleverswitch-hash-update`    | `pull_request_target`                            | `update/` + same repo                    | derivation, script, self                        | `cleverswitch` (1 platform)                             | status + dispatched checks | Renovate                            |
-| `artcraft-checks`             | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches      | `packages/artcraft/**`, list, `flake.*`, self   | 14 attrs × 3 systems                                    | check runs                 | —                                   |
-| `constructcraft-checks`       | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches      | `packages/constructcraft/**`, `flake.*`, self   | `constructcraft` + `ccad` × 3 systems                   | check runs                 | —                                   |
-| `solidcraft-checks`           | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches      | `packages/solidcraft/**`, `flake.*`, self       | `solidcraft` + `solidcraft-cli` × 3 systems             | check runs                 | —                                   |
-| `cleverswitch-checks`         | `pull_request_target`, `workflow_dispatch`       | same repo, not its updater branches      | `packages/cleverswitch/**`, `flake.*`, self     | `cleverswitch` × 3 systems                              | check runs                 | —                                   |
-| `opencode-cli-update`         | `schedule`, `workflow_dispatch`                  | none                                     | n/a                                             | CLI build/bin × 2 systems                               | own PR                     | self (exception)                    |
-| `opencode-desktop-update`     | `schedule`, `workflow_dispatch`                  | none                                     | n/a                                             | desktop build/bin × 2 systems (Darwin source eval only) | own PR                     | self (local gate when Darwin build) |
-| `cache-warm`                  | `push` (master), `schedule`, `workflow_dispatch` | `master` ref only (job `if` + assertion) | workflow, scripts, `flake.*`, `packages/**`     | all `packages.x86_64-linux` except `EXCLUDE_ATTRS`      | none (Cachix pin)          | —                                   |
+| Workflow                      | Event                                                  | Guard                                                                 | Paths                                                             | Builds                                                           | Reports via                       | Merge owner                         |
+| ----------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------- | ----------------------------------- |
+| `agent-browser-checks`        | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/vercel-labs-agent-browser`                     | `packages/agent-browser/**`, `flake.*`, setup-nix, self           | `agent-browser` × 2 (`x86_64-linux`, `aarch64-darwin`)            | check runs                        | —                                   |
+| `agent-browser-hash-update`   | `pull_request_target`                                   | `update/vercel-labs-agent-browser` + same repo                         | derivation, updater script, `report-status.sh`, setup-nix, self   | `agent-browser` on `x86_64-linux`                                | status + dispatched checks        | Renovate                            |
+| `artcraft-checks`             | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/artcraft-suite` or `update/storytold-`          | `packages/artcraft/**`, `.github/artcraft-packages.txt`, `flake.*`, setup-nix, self | 13 attrs × 3 systems                                             | check runs                        | —                                   |
+| `artcraft-hash-update`        | `pull_request_target`                                   | `update/artcraft-suite` or `update/storytold-` + same repo             | `packages/artcraft/**`, list, `report-status.sh`, setup-nix, self | 13 attrs on `x86_64-linux`                                       | status + dispatched checks        | Renovate                            |
+| `cache-warm`                  | `push` (master paths), `schedule` (6h), `workflow_dispatch` | `master` ref only (job `if` + assertion)                          | workflow, scripts, `flake.*`, `packages/**`                       | all `packages.x86_64-linux` except `EXCLUDE_ATTRS`               | none (Cachix pin)                 | —                                   |
+| `clamav-checks`               | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/clamav-`                                        | `packages/clamav/**`, `flake.*`, setup-nix, self                  | `clamav` × 1 (`x86_64-linux`)                                     | check runs                        | —                                   |
+| `clamav-hash-update`          | `pull_request_target`                                   | `update/clamav-` + same repo                                           | derivation, `report-status.sh`, setup-nix, self                   | `clamav` on `x86_64-linux`                                        | status + dispatched checks        | Renovate                            |
+| `cleverswitch-checks`         | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/mikalaibarysevich-cleverswitch`                 | `packages/cleverswitch/**`, `flake.*`, setup-nix, self            | `cleverswitch` × 3 systems                                       | check runs                        | —                                   |
+| `cleverswitch-hash-update`    | `pull_request_target`                                   | `update/mikalaibarysevich-cleverswitch` + same repo                    | derivation, `report-status.sh`, setup-nix, self                   | `cleverswitch` on `x86_64-linux`                                  | status + dispatched checks        | Renovate                            |
+| `constructcraft-checks`       | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/francisreboucas-constructcraft`                 | `packages/constructcraft/**`, `flake.*`, setup-nix, self          | `constructcraft` + `ccad` × 3 systems                            | check runs                        | —                                   |
+| `constructcraft-hash-update`  | `pull_request_target`                                   | `update/francisreboucas-constructcraft` + same repo                    | `packages/constructcraft/**`, `report-status.sh`, setup-nix, self | `constructcraft` + `ccad` on `x86_64-linux`                      | status + dispatched checks        | Renovate                            |
+| `gcs-checks`                  | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/richardwilkes-gcs`                              | `packages/gcs/default.nix`, setup-nix, self                       | `gcs` × 2 (`x86_64-linux`, `aarch64-darwin`)                     | check runs                        | —                                   |
+| `gcs-hash-update`             | `pull_request_target`                                   | `update/richardwilkes-gcs` + same repo                                 | derivation, `report-status.sh`, setup-nix, self                   | `gcs` on `x86_64-linux`                                          | status + dispatched checks        | Renovate                            |
+| `hyprsaver-checks`            | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/maravexa-hyprsaver`                             | `packages/hyprsaver/**`, `flake.*`, setup-nix, self               | `hyprsaver` × 2 Linux systems                                    | check runs                        | —                                   |
+| `hyprsaver-hash-update`       | `pull_request_target`                                   | `update/maravexa-hyprsaver` + same repo                                | derivation, `report-status.sh`, setup-nix, self                   | `hyprsaver` on `x86_64-linux`                                     | status + dispatched checks        | Renovate                            |
+| `mekhq-checks`                | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/mekhq-`                                         | `packages/mekhq/**`, `flake.*`, setup-nix, self                   | `mekhq` × 2 (`x86_64-linux`, `aarch64-darwin`)                    | check runs                        | —                                   |
+| `mekhq-hash-update`           | `pull_request_target`                                   | `update/mekhq-` + same repo                                            | derivation, `report-status.sh`, setup-nix, self                   | `mekhq` on `x86_64-linux`                                         | status + dispatched checks        | Renovate                            |
+| `mlx-checks`                  | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/mlx-` (excluding `update/mlx-lm-`)               | `packages/mlx/**`, `flake.*`, setup-nix, self                     | `mlx` × 1 (`aarch64-darwin`)                                     | check runs                        | —                                   |
+| `mlx-hash-update-darwin`      | `pull_request_target`                                   | `update/mlx-` (not `update/mlx-lm-`) + same repo                       | derivation, `report-status.sh`, setup-nix, self                   | `mlx` on `aarch64-darwin`                                         | status + dispatched checks        | Renovate                            |
+| `mlx-lm-checks`               | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/mlx-lm-`                                        | `packages/mlx-lm/**`, `flake.*`, setup-nix, self                  | `mlx-lm` × 1 (`aarch64-darwin`)                                  | check runs                        | —                                   |
+| `mlx-lm-hash-update-darwin`   | `pull_request_target`                                   | `update/mlx-lm-` + same repo                                           | derivation, `report-status.sh`, setup-nix, self                   | `mlx-lm` on `aarch64-darwin`                                      | status + dispatched checks        | Renovate                            |
+| `ocrit-checks`                | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/insidegui-ocrit`                                | `packages/ocrit/**`, `flake.*`, setup-nix, self                   | `ocrit` × 1 (`aarch64-darwin`)                                    | check runs                        | —                                   |
+| `ocrit-hash-update-darwin`    | `pull_request_target`                                   | `update/insidegui-ocrit` + same repo                                   | derivation, `report-status.sh`, setup-nix, self                   | `ocrit` on `aarch64-darwin`                                       | status + dispatched checks        | Renovate                            |
+| `opencode-cli-update`         | `schedule` (30m), `workflow_dispatch`                  | discover `changed == true`                                             | n/a                                                               | CLI build/bin × 2 systems (`aarch64-darwin`, `x86_64-linux`)      | own PR; commit checks             | self (exception)                    |
+| `opencode-desktop-update`     | `schedule` (daily), `workflow_dispatch`                | discover `changed == true`; local gate when Darwin route is `build`    | n/a                                                               | desktop build/bin × 2 systems (`aarch64-darwin`, `x86_64-linux`)  | own PR; local gate                | self (exception)                    |
+| `renovate-policy`             | `pull_request_target`, `workflow_dispatch`              | same repo or dispatch                                                  | `renovate.json`, `packages/**`, setup-nix, policy script, workflows | policy validation only                                           | check runs                        | —                                   |
+| `solidcraft-checks`           | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/tangency-labs-solidcraft`                       | `packages/solidcraft/**`, `flake.*`, setup-nix, self              | `solidcraft` + `solidcraft-cli` × 3 systems                      | check runs                        | —                                   |
+| `solidcraft-hash-update`      | `pull_request_target`                                   | `update/tangency-labs-solidcraft` + same repo                          | `packages/solidcraft/**`, `report-status.sh`, setup-nix, self     | `solidcraft` + `solidcraft-cli` on `x86_64-linux`                | status + dispatched checks        | Renovate                            |
+| `television-checks`           | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/alexpasmantier-television`                      | `packages/television/**`, `flake.*`, setup-nix, self              | `television` × 2 (`x86_64-linux`, `aarch64-darwin`)               | check runs                        | —                                   |
+| `television-hash-update`      | `pull_request_target`                                   | `update/alexpasmantier-television` + same repo                         | derivation, `report-status.sh`, setup-nix, self                   | `television` on `x86_64-linux`                                    | status + dispatched checks        | Renovate                            |
 
-Families with no Shape B coverage today: `gcs`, `clamav`, `television`, `mlx`,
-`mlx-lm`, `ocrit`, `agent-browser`, `mekhq`, `craft-fonts`. A `flake.lock` bump
-can break any of them with nothing reporting.
+Every Renovate-managed package has its own checks/updater pair except the shared
+13-app ArtCraft pair and the OpenCode self-updaters. `craft-fonts` has no
+dedicated workflow pair. Checks matrices are intentionally per-package; see
+[Conformance](#conformance) for where they are narrower than flake exposure.
+`setup-nix` in the Paths column is `.github/actions/setup-nix/action.yml`.
 
 ---
 
@@ -487,12 +539,14 @@ can break any of them with nothing reporting.
 Gap between the inventory and the model. This section is allowed to shrink; it is
 the migration list, not a permanent record.
 
-| Gap                                                             | Target                                                                                            | Rule  |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----- |
-| Fixers build 1 platform, checks build 3                         | decide one platform set per family                                                                | R8    |
-| No Shape B for gcs/clamav/television/mlx/ocrit/agent-browser    | add, or accept the gap and keep the fixer as the only verdict                                     | R1    |
-| `opencode-cli-update` / `opencode-desktop-update` merge own PRs | gate merge steps during validation; desktop requires local Darwin validation when routed to build | R2    |
-| `renovate.json` `automerge`                                     | `true` for nixpkgs and solidcraft; flip others once validated                                     | Model |
+| Gap                                                                 | Target                                                                                     | Rule  |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----- |
+| `clamav-checks` builds only `x86_64-linux`; `agent-browser`, `mekhq`, and `television` omit `aarch64-linux` | align checks matrices with `meta.platforms` / flake exposure, or document the supported subset | R8    |
+| `gcs-checks` paths omit `flake.nix` and `flake.lock`                | add them so flake bumps validate `gcs` (or accept the gap explicitly)                        | R4    |
+| Updaters build only their runner platform (single platform each)    | accept as updater-side evidence, or build all platforms before reporting the update status   | R8, R9 |
+| `craft-fonts` has no dedicated checks/updater pair                  | add a pair or document it as intentionally uncovered                                        | R1    |
+| `opencode-cli-update` / `opencode-desktop-update` merge own PRs     | gate merge steps during validation; desktop requires local Darwin validation when routed to `build` | R2    |
+| `actions.md` inventory can drift from `.github/workflows/*.yml`     | regenerate the inventory when workflows change; run the inventory check in [Verify](#verify) | —     |
 
 ---
 
@@ -529,6 +583,40 @@ Each exception names the guard that makes it safe.
 
 ---
 
+## Adding or changing a package
+
+Use this checklist when adding a package or materially changing its build:
+
+1. Add `packages/<pkg>/default.nix` with `meta.platforms` matching the systems
+   we can actually build; expose it in `flake.nix` for those systems only, and
+   add a `README.md` section with build/platform notes.
+2. Add `<pkg>-checks.yml` with the standard `pull_request_target` +
+   `workflow_dispatch` triggers, paths (`packages/<pkg>/**`, `flake.nix`,
+   `flake.lock`, setup-nix, self; add grouped lists such as
+   `.github/artcraft-packages.txt` where applicable), same-repo/updater-branch
+   guard, `setup-nix`, and a matrix matching the declared platforms. Build the
+   package and assert every installed binary/file (R7).
+3. Add `<pkg>-hash-update*.yml` with the standard `pull_request_target` paths
+   and guard, branch refresh/build, commit/push, dispatcher call for
+   `<pkg>-checks.yml`, and `update/<pkg>` success/failure statuses. Use the
+   single runner platform the updater builds on and make its `startsWith`
+   guard match the Renovate branch topic (`update/<depNameSanitized>-*`).
+4. Add the Renovate custom manager (`managerFilePatterns`, version regex,
+   datasource/depName/extractVersion) and a matching `packageRules` entry in
+   `renovate.json`. Update `.github/artcraft-packages.txt` for ArtCraft apps.
+5. Run the validation commands in [Verify](#verify), including
+   `./.github/scripts/check-renovate-mapping.sh`.
+6. **New workflows do not run on their introducing PR.** `pull_request_target`
+   uses the base branch's workflow list, so after the PR merges dispatch the new
+   checks once (`gh workflow run <pkg>-checks.yml --ref master`). The updater
+   workflow becomes active on the first matching Renovate PR. Because the PR
+   modifies `flake.nix`, every existing checks workflow that lists
+   `flake.nix`/`flake.lock` will also run on it — expected per R4.
+7. Update the [Inventory](#inventory) table in this file (and README if
+   behavior changed).
+
+---
+
 ## Preferences
 
 House style. Violating these is untidy, not incorrect.
@@ -554,9 +642,15 @@ After changing any workflow:
 actionlint
 ruby -e 'require "yaml"; Dir[".github/workflows/*.yml"].each { |f| YAML.load_file(f); puts f }'
 
-# helpers
+# helpers and Renovate mapping policy
 shellcheck .github/scripts/*.sh
 bash -n .github/scripts/*.sh
+./.github/scripts/check-renovate-mapping.sh
+
+# inventory names match the workflow files
+comm -3 \
+  <(find .github/workflows -maxdepth 1 -name '*.yml' -exec basename {} .yml \; | sort) \
+  <(sed -n '/^## Inventory/,/^## Conformance/p' .opencode/references/actions.md | grep -E '^\| `' | sed -E 's/^\| `([^`]+)`.*/\1/' | sort)
 
 # flake still evaluates
 nix flake check --no-build

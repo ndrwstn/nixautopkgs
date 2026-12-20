@@ -13,12 +13,13 @@ CACHE="${CACHE:-nixautopkgs}"
 PIN_NAME="${PIN_NAME:-${SYSTEM}-master}"
 BUILD_TIMEOUT="${BUILD_TIMEOUT:-0}"
 
-# Decision: cache every packages.${SYSTEM} attribute by default. The flake
-# exposes maintenance utilities (nix-update, used by update workflows) and
-# package variants (gcs-linux) as packages, and CI/users may consume any of
-# them. The cache-warm workflow leaves EXCLUDE_ATTRS empty to record this
-# policy; set it to a space-separated list of attribute names to drop from both
-# the build loop and the pinned root if that policy changes.
+# Cache every packages.${SYSTEM} attribute except names listed in
+# EXCLUDE_ATTRS. The flake exposes maintenance utilities (nix-update, used by
+# update workflows) and package variants (gcs-linux) as packages, and CI/users
+# may consume any of them. cache-warm.yml currently excludes
+# opencode-desktop-build while its upstream tag hashes are stale (issue #703);
+# set EXCLUDE_ATTRS to a space-separated list in the workflow or environment
+# to change the exclusions.
 EXCLUDE_ATTRS="${EXCLUDE_ATTRS:-}"
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"

@@ -2,6 +2,57 @@
 
 This flake provides packages that are not yet in nixpkgs and tracks newer upstream releases.
 
+## Build and CI pattern
+
+Packages live under `packages/<name>/` and are exposed from `flake.nix` for the systems in
+their `meta.platforms`. Every Renovate-managed package has a paired set of workflows:
+
+- `<pkg>-checks.yml` validates human PRs, flake bumps, and manual dispatches by building the
+  package on the workflow's supported-system matrix.
+- `<pkg>-hash-update*.yml` handles Renovate update branches: refresh hashes/locks, build, push
+  the branch, report the `update/<pkg>` status, and dispatch `<pkg>-checks.yml`.
+
+ArtCraft is one shared workflow pair covering the 13 apps in `.github/artcraft-packages.txt`.
+OpenCode is separate: `opencode-cli-update.yml` and `opencode-desktop-update.yml` run on their
+own schedules, maintain their routing, and open/merge their own PRs. `renovate-policy.yml` runs
+`check-renovate-mapping.sh` to enforce the package ↔ custom manager ↔ updater ↔ checks mapping.
+See `.opencode/references/actions.md` for the complete targeting rules, workflow inventory,
+known conformance gaps, and add-a-package checklist.
+
+`cache-warm.yml` is the only Cachix publisher and pin owner for `nixautopkgs`. It runs on
+relevant `master` pushes, every 6 hours, and master-only `workflow_dispatch`. It builds and
+pushes every `packages.x86_64-linux` output except `EXCLUDE_ATTRS` (currently
+`opencode-desktop-build` while its upstream tag hashes are stale, issue #703), verifies each
+narinfo, then pins one meta-root closure as `x86_64-linux-master` with `--keep-revisions 1`.
+All other workflows set `skipPush: true` and carry no `CACHIX_AUTH_TOKEN`, so they only read from
+`nixautopkgs`. The flake-pinned `nix-update` maintenance tool (v1.17.0) is cached alongside the
+packages and used by the updater workflows.
+
+Useful commands:
+
+```sh
+# evaluate all outputs without building
+nix flake check --no-build
+
+# build a package locally
+nix build .#<pkg>
+
+# validate the Renovate package/workflow mapping
+./.github/scripts/check-renovate-mapping.sh
+
+# manually dispatch checks for a package on master
+gh workflow run <pkg>-checks.yml --ref master
+
+# manually warm and pin the cache
+gh workflow run cache-warm.yml --ref master
+```
+
+A newly added package's workflows do not run on its introducing PR because `pull_request_target`
+uses the base branch's workflow list; after the PR merges, dispatch `<pkg>-checks.yml` once as
+shown above. The updater activates on the first matching Renovate PR. Any PR that changes
+`flake.nix` or `flake.lock` also triggers every checks workflow whose `paths` includes those
+files; that fan-out is intentional.
+
 ## CleverSwitch
 
 `cleverswitch` synchronizes host switching between Logitech keyboards and mice. It is packaged
@@ -110,9 +161,9 @@ and builds the affected packages before an update can merge.
 The applications' code is MIT/Apache-2.0 licensed. Upstream ArtCraft branding is separately
 trademarked and is retained only as part of the corresponding unmodified application.
 
-`craft-fonts` is also available as a standalone font package. `craft-libs` is not exposed as a
-user-facing package because it is an upstream Rust build dependency rather than an application or
-runtime library.
+`craft-fonts` is also available as a standalone font package on all three supported systems.
+`craft-libs` is not exposed as a user-facing package because it is an upstream Rust build
+dependency rather than an application or runtime library.
 
 ## ConstructCraft
 
@@ -148,6 +199,55 @@ stabilizing a new geometry kernel and writes a newer design format in the 0.40 s
 designs saved by it do not open in 0.30.1. Nightly builds are ignored. The source tree is
 large (about 640 MB), so the checks workflow builds it on all three systems before an update
 can merge.
+
+## Agent Browser
+
+`agent-browser` is a headless browser automation CLI for AI agents, built from source from
+`vercel-labs/agent-browser` with a Rust CLI, a pnpm frontend, a bundled Chromium on Linux, and
+`geist-font` assets. It is exposed by the flake on `aarch64-darwin`, `aarch64-linux`, and
+`x86_64-linux`. The checks workflow currently covers `x86_64-linux` and `aarch64-darwin` rather
+than the full flake exposure (see Conformance in `.opencode/references/actions.md`).
+
+## ClamAV
+
+`clamav` packages the ClamAV antivirus engine from source using CMake and the bundled Rust
+components. The main program is `clamscan`. It is exposed by the flake on `aarch64-darwin`,
+`aarch64-linux`, and `x86_64-linux`; the checks workflow currently builds only `x86_64-linux`.
+
+## GCS
+
+`gcs` (GURPS Character Sheet) is a stand-alone interactive character-sheet editor for GURPS 4th
+Edition, built from Go source from `richardwilkes/gcs`. It installs the `gcs` CLI plus Linux
+desktop entry/icons and a macOS `GCS.app` bundle (with the binary in `bin/gcs`). The flake
+exposes `gcs` and the `gcs-linux` override on `aarch64-darwin` and `x86_64-linux` (not
+`aarch64-linux`).
+
+## MekHQ
+
+`mekhq` packages the BattleTech MegaMek suite from the official combined upstream release: the
+single distribution installs MegaMek, MegaMekLab, and MekHQ Java applications with launchers
+`megamek`, `mekhq`, and `megameklab`. All three share one version and mutable state under the
+MegaMek suite data directory. It is GPL-3.0-or-later and exposed by the flake on
+`aarch64-darwin`, `aarch64-linux`, and `x86_64-linux`; the checks workflow currently covers
+`x86_64-linux` and `aarch64-darwin`.
+
+## MLX and MLX-LM
+
+`mlx` packages Apple's MLX array framework from upstream Apple Silicon wheels, and `mlx-lm`
+packages the Python LLM tooling built on it from source. Both are limited to `aarch64-darwin`
+because upstream MLX is Apple Silicon-only. Their main programs are `mlx.launch` and `mlx_lm`.
+
+## OcriT
+
+`ocrit` is a macOS OCR CLI for images and PDFs using Apple's Vision framework. It is built from
+Swift source with `swiftpm2nix` (generated lock files under `packages/ocrit/nix`) and is
+`aarch64-darwin` only. The main program is `ocrit`.
+
+## Television
+
+`television` is a general-purpose fuzzy finder TUI written in Rust, built from source from
+`alexpasmantier/television`. It exposes the `tv` command on `aarch64-darwin`, `aarch64-linux`,
+and `x86_64-linux`; the checks workflow currently covers `x86_64-linux` and `aarch64-darwin`.
 
 ## OpenCode V2 compatibility
 
