@@ -44,6 +44,7 @@
           };
           ocrit = pkgs.callPackage ./packages/ocrit/default.nix { };
           television = pkgs.callPackage ./packages/television/default.nix { };
+          hyprsaver = pkgs.callPackage ./packages/hyprsaver/default.nix { };
           mekhq = pkgs.callPackage ./packages/mekhq/default.nix { };
           constructcraft = pkgs.callPackage ./packages/constructcraft/default.nix { };
           solidcraft = pkgs.callPackage ./packages/solidcraft/default.nix { };
@@ -76,6 +77,9 @@
           }
           // pkgs.lib.optionalAttrs (system != "aarch64-linux") {
             inherit gcs gcs-linux;
+          }
+          // pkgs.lib.optionalAttrs (system == "x86_64-linux" || system == "aarch64-linux") {
+            inherit hyprsaver;
           }
           // pkgs.lib.optionalAttrs (system == "aarch64-darwin") {
             inherit mlx mlx-lm ocrit;

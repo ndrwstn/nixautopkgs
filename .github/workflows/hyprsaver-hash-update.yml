@@ -1,0 +1,86 @@
+name: Update hyprsaver hashes on Renovate PRs
+
+on:
+  # Updaters stay on pull_request_target: a push made with GITHUB_TOKEN cannot
+  # start workflows, but a pull_request trigger would instead park a run in the
+  # approval-required state, which never executes and keeps the PR pending.
+  pull_request_target:
+    branches: [master]
+    paths:
+      - "packages/hyprsaver/default.nix"
+      - ".github/actions/setup-nix/action.yml"
+      - ".github/scripts/report-status.sh"
+      - ".github/workflows/hyprsaver-hash-update.yml"
+
+concurrency:
+  group: hyprsaver-hash-update-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update-hyprsaver:
+    # Only this package's Renovate branches. `update/` alone would also match
+    # action-digest bumps, which touch every workflow file.
+    if: startsWith(github.head_ref, 'update/maravexa-hyprsaver') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      statuses: write
+      actions: write
+
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+
+      - name: Assert Renovate branch context
+        run: |
+          echo "head_ref=${GITHUB_HEAD_REF}"
+          echo "head_repo=${{ github.event.pull_request.head.repo.full_name }}"
+          echo "base_repo=${{ github.repository }}"
+          [[ "${GITHUB_HEAD_REF}" == update/* ]]
+          [[ "${{ github.event.pull_request.head.repo.full_name }}" == "${{ github.repository }}" ]]
+
+      - name: Update hyprsaver hashes
+        run: nix run .#nix-update -- --flake --version=skip hyprsaver
+
+      - name: Build hyprsaver package
+        run: |
+          out="$(nix build --no-link --print-out-paths .#hyprsaver)"
+          test -x "$out/bin/hyprsaver"
+
+      - name: Commit and push changes
+        run: |
+          if [[ -z "$(git status --porcelain -- packages/hyprsaver)" ]]; then
+            echo "No hash changes detected"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add packages/hyprsaver
+          git commit -m "chore: update hyprsaver hashes"
+          git push
+
+      - name: Dispatch hyprsaver checks for the updated branch
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run hyprsaver-checks.yml --ref "$GITHUB_HEAD_REF" || echo "check dispatch skipped"
+
+      - name: Report success on the pushed commit
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./.github/scripts/report-status.sh success "update/hyprsaver" "built hyprsaver on x86_64-linux"
+
+      - name: Report failure on the evaluated commit
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./.github/scripts/report-status.sh failure "update/hyprsaver" "hash refresh or build failed" || true

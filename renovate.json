@@ -68,6 +68,15 @@
     },
     {
       "customType": "regex",
+      "description": "Update hyprsaver version in packages/hyprsaver/default.nix",
+      "managerFilePatterns": ["/^packages/hyprsaver/default\\.nix$/"],
+      "matchStrings": ["version = \"(?<currentValue>.*?)\";"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "maravexa/hyprsaver",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
       "description": "Update ArtCraft application versions",
       "managerFilePatterns": ["/^packages\\/artcraft\\/default\\.nix$/"],
       "matchStrings": [
@@ -169,6 +178,13 @@
     {
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["alexpasmantier/television"],
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash"
+    },
+    {
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["maravexa/hyprsaver"],
       "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash"

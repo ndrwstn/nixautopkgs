@@ -9,6 +9,18 @@ from source for Apple Silicon Darwin (`aarch64-darwin`) and Linux (`aarch64-linu
 `x86_64-linux`). Linux users can install the packaged udev rule from
 `$out/share/cleverswitch/udev/42-cleverswitch.rules` to grant non-root HID access.
 
+## HyprSaver
+
+`hyprsaver` is a Wayland-native screensaver for Hyprland that renders fractal GLSL shaders on
+`wlr-layer-shell` overlays. It is packaged from source for Linux (`aarch64-linux` and
+`x86_64-linux`) only; it is not exposed on Darwin. It pairs with `hypridle` to trigger the
+screensaver and dismiss it with `hyprsaver --quit`, and with `hyprlock` for authentication.
+
+Because `hyprsaver` dynamically loads Wayland, EGL, and GL libraries, the packaged binary's RPATH
+includes `wayland`, `libGL`, `libxkbcommon`, and `mesa`. Example configurations (`hyprsaver.toml`,
+`hypridle.conf`, `hyprland.conf`) and palettes are installed under
+`$out/share/hyprsaver/examples`. The package is MIT licensed.
+
 ## OpenCode
 
 OpenCode's CLI and desktop application are packaged and updated independently:
