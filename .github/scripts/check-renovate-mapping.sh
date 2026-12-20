@@ -6,6 +6,7 @@
 # opencode is intentionally excluded: it is self-updating and opens its own PRs.
 
 set -euo pipefail
+shopt -s nullglob
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root" || exit 1
@@ -34,10 +35,13 @@ for dir in packages/*/; do
 		fail_msg "renovate.json: no custom manager covers packages/$pkg"
 	fi
 
-	updater="$(ls .github/workflows/"$pkg"-hash-update*.yml 2>/dev/null | head -n1 || true)"
-	if [[ -z "$updater" ]]; then
+	updaters=(.github/workflows/"${pkg}"-hash-update*.yml)
+	if (( ${#updaters[@]} == 0 )); then
 		fail_msg "missing hash updater for package '$pkg' (.github/workflows/$pkg-hash-update.yml)"
+	elif (( ${#updaters[@]} > 1 )); then
+		fail_msg "multiple hash updaters for package '$pkg': ${updaters[*]}"
 	else
+		updater="${updaters[0]}"
 		if ! grep -Fq "\"update/$pkg\"" "$updater"; then
 			fail_msg "$updater does not report the 'update/$pkg' status context"
 		fi
