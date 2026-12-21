@@ -25,7 +25,7 @@
 }:
 
 let
-  version = "0.68.0";
+  version = "0.69.0";
   shortVersion = lib.head (lib.splitString "-" version);
   isLinux = stdenv.hostPlatform.isLinux;
   runtimeLibs = lib.optionals isLinux [
@@ -52,7 +52,7 @@ rustPlatform.buildRustPackage ({
     owner = "tangency-labs";
     repo = "solidcraft";
     rev = "v${version}";
-    hash = "sha256-EUgI8YfxilFTYCVOMmcLcLpCk7wAlPQDVDIUxtFF8d8=";
+    hash = "sha256-hAutxlF/Qq4iOwaEXkXPcI5S0IUUZarwo2irpBsbfZM=";
   };
 
   # Keep the lock file as a repository input rather than interpolating it from
