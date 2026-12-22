@@ -11,7 +11,7 @@
     # each update pipeline can move without forcing the other component's build
     # or assets to change.
     opencode-cli.url = "github:anomalyco/opencode/v2.6.6";
-    opencode-desktop.url = "github:anomalyco/opencode/v2.6.6";
+    opencode-desktop.url = "github:anomalyco/opencode/v2.6.7";
     # nix-update 1.16.0 (still the version in nixpkgs) cannot update flakes with
     # Nix 2.35: `nix flake metadata` no longer copies a dirty tree into the
     # store, so the hash updater fails before building. 1.17.0 switched to
