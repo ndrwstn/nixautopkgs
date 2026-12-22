@@ -52,7 +52,7 @@ rustPlatform.buildRustPackage ({
     owner = "tangency-labs";
     repo = "solidcraft";
     rev = "v${version}";
-    hash = "sha256-hAutxlF/Qq4iOwaEXkXPcI5S0IUUZarwo2irpBsbfZM=";
+    hash = "sha256-kR3+b4bK+Qg8SWvZ8Kke3xPpto3vlOur7UI83UTCcxY=";
   };
 
   # Keep the lock file as a repository input rather than interpolating it from
