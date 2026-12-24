@@ -52,13 +52,16 @@ rustPlatform.buildRustPackage ({
     owner = "tangency-labs";
     repo = "solidcraft";
     rev = "v${version}";
-    hash = "sha256-hAutxlF/Qq4iOwaEXkXPcI5S0IUUZarwo2irpBsbfZM=";
+    hash = "sha256-2hQRkhNvUM7JOayWbnllcADvwAI1V9Etf4CioA0xZqk=";
   };
 
   # Keep the lock file as a repository input rather than interpolating it from
   # the fetcher output. The latter can produce an un-realized .drv path while
   # evaluating foreign-system flake outputs.
   cargoLock.lockFile = ./locks/solidcraft.Cargo.lock;
+  cargoLock.outputHashes = {
+    "naga-30.0.2" = "sha256-6C19DOejqQvIhuKFehblBBVo+02JQX7d9ZpmhaSP0AM=";
+  };
 
   cargoBuildFlags = [ "--locked" "-p" "solidcraft" "-p" "solidcraft-cli" ];
 
