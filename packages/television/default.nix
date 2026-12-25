@@ -41,7 +41,7 @@ let
     doCheck = false;
 
     postInstall = ''
-      installManPage target/${stdenv.hostPlatform.rust.cargoShortTarget}/assets/tv.1
+      installManPage target/${stdenv.hostPlatform.rust.cargoShortTarget}/$cargoBuildType/assets/tv.1
     ''
     + lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
       mkdir -p $out/share/television
