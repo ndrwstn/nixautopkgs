@@ -16,10 +16,10 @@ BUILD_TIMEOUT="${BUILD_TIMEOUT:-0}"
 # Cache every packages.${SYSTEM} attribute except names listed in
 # EXCLUDE_ATTRS. The flake exposes maintenance utilities (nix-update, used by
 # update workflows) and package variants (gcs-linux) as packages, and CI/users
-# may consume any of them. cache-warm.yml currently excludes
-# opencode-desktop-build while its upstream tag hashes are stale (issue #703);
-# set EXCLUDE_ATTRS to a space-separated list in the workflow or environment
-# to change the exclusions.
+# may consume any of them. cache-warm.yml excludes the OpenCode attrs because
+# the OpenCode update workflows own their caching; set EXCLUDE_ATTRS to a
+# space-separated list in the workflow or environment to change the
+# exclusions.
 EXCLUDE_ATTRS="${EXCLUDE_ATTRS:-}"
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"

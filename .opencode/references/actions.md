@@ -80,19 +80,20 @@ Two families are special:
   `artcraft-checks.yml`) covering the 13 apps in `.github/artcraft-packages.txt`.
 - **OpenCode** has no Shape A/B pair. `opencode-cli-update.yml` and
   `opencode-desktop-update.yml` run on schedules/workflow_dispatch, create and
-  merge their own PRs, and maintain component routing (see [Exceptions](#exceptions)).
+  merge their own PRs, maintain component routing, and publish their validated
+  outputs to `nixautopkgs` (see [Exceptions](#exceptions)).
 
 Two maintenance workflows sit outside the package shapes:
 
 - `renovate-policy.yml` runs `.github/scripts/check-renovate-mapping.sh` on PRs
   touching the mapped paths and on `workflow_dispatch`; it enforces the
   package ↔ custom manager ↔ updater ↔ checks mapping.
-- `cache-warm.yml` is the only Cachix publisher and pin owner. It runs on
-  relevant `master` pushes, every 6 hours, and master-only `workflow_dispatch`;
-  it builds every `packages.x86_64-linux` output minus `EXCLUDE_ATTRS`, pushes
-  each output to `nixautopkgs`, verifies narinfos, builds one meta-root closure,
-  and moves the `x86_64-linux-master` pin with `--keep-revisions 1` only after
-  all outputs verify. See [Exceptions](#exceptions).
+- `cache-warm.yml` is the Cachix publisher and pin owner for non-OpenCode packages. It runs on
+  relevant `master` pushes, every 6 hours, and master-only `workflow_dispatch`; it builds every
+  `packages.x86_64-linux` output minus `EXCLUDE_ATTRS`, pushes each output to `nixautopkgs`,
+  verifies narinfos, builds one meta-root closure, and moves the `x86_64-linux-master` pin with
+  `--keep-revisions 1` only after all outputs verify. OpenCode outputs are published and managed
+  by the OpenCode update workflows instead. See [Exceptions](#exceptions).
 
 Both package shapes use `pull_request_target`. On `pull_request`, a bot push
 would park an approval-required run that never executes and keeps the PR
@@ -499,7 +500,7 @@ files under `.github/workflows/`.
 | `agent-browser-hash-update`   | `pull_request_target`                                   | `update/vercel-labs-agent-browser` + same repo                         | derivation, updater script, `report-status.sh`, setup-nix, self   | `agent-browser` on `x86_64-linux`                                | status + dispatched checks        | Renovate                            |
 | `artcraft-checks`             | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/artcraft-suite` or `update/storytold-`          | `packages/artcraft/**`, `.github/artcraft-packages.txt`, `flake.*`, setup-nix, self | 13 attrs × 3 systems                                             | check runs                        | —                                   |
 | `artcraft-hash-update`        | `pull_request_target`                                   | `update/artcraft-suite` or `update/storytold-` + same repo             | `packages/artcraft/**`, list, `report-status.sh`, setup-nix, self | 13 attrs on `x86_64-linux`                                       | status + dispatched checks        | Renovate                            |
-| `cache-warm`                  | `push` (master paths), `schedule` (6h), `workflow_dispatch` | `master` ref only (job `if` + assertion)                          | workflow, scripts, `flake.*`, `packages/**`                       | all `packages.x86_64-linux` except `EXCLUDE_ATTRS`               | none (Cachix pin)                 | —                                   |
+| `cache-warm`                  | `push` (master paths), `schedule` (6h), `workflow_dispatch` | `master` ref only (job `if` + assertion)                          | workflow, scripts, `flake.*`, `packages/**`                       | all `packages.x86_64-linux` except OpenCode/`EXCLUDE_ATTRS`      | none (Cachix pin)                 | —                                   |
 | `clamav-checks`               | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/clamav-`                                        | `packages/clamav/**`, `flake.*`, setup-nix, self                  | `clamav` × 1 (`x86_64-linux`)                                     | check runs                        | —                                   |
 | `clamav-hash-update`          | `pull_request_target`                                   | `update/clamav-` + same repo                                           | derivation, `report-status.sh`, setup-nix, self                   | `clamav` on `x86_64-linux`                                        | status + dispatched checks        | Renovate                            |
 | `cleverswitch-checks`         | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/mikalaibarysevich-cleverswitch`                 | `packages/cleverswitch/**`, `flake.*`, setup-nix, self            | `cleverswitch` × 3 systems                                       | check runs                        | —                                   |
@@ -567,11 +568,12 @@ Each exception names the guard that makes it safe.
   `workflow_dispatch` is accepted only on `refs/heads/master` (job-level `if`
   plus assertion), and it never touches a PR branch or reports a PR verdict. It
   caches every `packages.x86_64-linux` output (including `nix-update` and
-  `gcs-linux`; `EXCLUDE_ATTRS` is available if that policy changes and currently
-  excludes `opencode-desktop-build` while upstream tag hashes are stale, see
-  issue #703) and only
+  `gcs-linux`) and only
   moves the single Cachix pin after all outputs are built, pushed, and verified
-  reachable. The atomic pin is an accepted tradeoff: if one package is broken on
+  reachable. `EXCLUDE_ATTRS` excludes the OpenCode package attrs: the OpenCode
+  CLI and desktop update workflows publish their own validated outputs, so
+  cache-warm does not build or pin them. The atomic pin is an accepted tradeoff:
+  if one package is broken on
   master, the previous pin stays frozen (and new outputs remain unpinned until a
   later successful run) rather than partially updating. The failed workflow run
   is the visibility backstop; the step summary is best-effort because a job

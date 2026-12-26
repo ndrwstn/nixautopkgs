@@ -61,16 +61,16 @@ jobs:
         # run keeps its progress and a later run resumes from cache.
         # BUILD_TIMEOUT=4h is a per-package wedge bound (largest package is
         # solidcraft); it does not reserve time for the remaining packages.
-        # Cache every packages.x86_64-linux attr, including nix-update (used
-        # by update workflows) and gcs-linux (user-facing variant). Set a
-        # space-separated list here if that policy changes.
+        # Cache every packages.x86_64-linux attr except OpenCode and attrs
+        # listed in EXCLUDE_ATTRS. The flake exposes maintenance utilities
+        # (nix-update, used by update workflows) and package variants
+        # (gcs-linux) as packages, and CI/users may consume any of them.
+        # OpenCode outputs are validated and published by the OpenCode update
+        # workflows, so cache-warm does not build or pin them.
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
           BUILD_TIMEOUT: 14400
-          # opencode-desktop-build is a validation-only source-build attr. The
-          # pinned upstream OpenCode tags currently ship stale cargoGit hashes
-          # for it, so keep cache-warm from failing on it while tracking #703.
-          EXCLUDE_ATTRS: "opencode-desktop-build"
+          EXCLUDE_ATTRS: "opencode opencode-cli-build opencode-cli-bin opencode-desktop opencode-desktop-build opencode-desktop-bin"
         run: ./.github/scripts/warm-cache.sh
 
       - name: Report cache-warm failure

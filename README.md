@@ -19,14 +19,14 @@ own schedules, maintain their routing, and open/merge their own PRs. `renovate-p
 See `.opencode/references/actions.md` for the complete targeting rules, workflow inventory,
 known conformance gaps, and add-a-package checklist.
 
-`cache-warm.yml` is the only Cachix publisher and pin owner for `nixautopkgs`. It runs on
-relevant `master` pushes, every 6 hours, and master-only `workflow_dispatch`. It builds and
-pushes every `packages.x86_64-linux` output except `EXCLUDE_ATTRS` (currently
-`opencode-desktop-build` while its upstream tag hashes are stale, issue #703), verifies each
+`cache-warm.yml` is the Cachix pin owner for the non-OpenCode packages. It runs on relevant
+`master` pushes, every 6 hours, and master-only `workflow_dispatch`. It builds and pushes every
+`packages.x86_64-linux` output except the OpenCode attrs in `EXCLUDE_ATTRS`, verifies each
 narinfo, then pins one meta-root closure as `x86_64-linux-master` with `--keep-revisions 1`.
-All other workflows set `skipPush: true` and carry no `CACHIX_AUTH_TOKEN`, so they only read from
-`nixautopkgs`. The flake-pinned `nix-update` maintenance tool (v1.17.0) is cached alongside the
-packages and used by the updater workflows.
+OpenCode CLI and desktop outputs are published by their own update workflows and are not part of
+this pin. All other workflows set `skipPush: true` and carry no `CACHIX_AUTH_TOKEN`, so they only
+read from `nixautopkgs`. The flake-pinned `nix-update` maintenance tool (v1.17.0) is cached
+alongside the packages and used by the updater workflows.
 
 Useful commands:
 
@@ -106,8 +106,9 @@ The CLI and desktop updates run in separate workflows and open separate PRs:
   dispatched manually.
 
 Each workflow updates its component's assets and upstream input pin, validates build/bin routes,
-computes routing, and opens an update PR. CLI updates can merge without waiting for desktop
-validation.
+publishes the validated outputs to the Cachix cache, computes routing, and opens an update PR.
+`cache-warm.yml` does not build or pin OpenCode outputs. CLI updates can merge without waiting
+for desktop validation.
 
 Desktop source builds on `aarch64-darwin` are not compiled on GitHub runners. When Darwin routes
 to `build`, the desktop PR is not automerged; validate locally on an Apple Silicon Mac before
