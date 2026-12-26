@@ -93,9 +93,9 @@ Two maintenance workflows sit outside the package shapes:
   `workflow_dispatch`; it builds every `packages.x86_64-linux` output minus `EXCLUDE_ATTRS`,
   pushes each output to `nixautopkgs`, verifies narinfos, builds one meta-root closure, and moves
   the `x86_64-linux-master` pin with `--keep-revisions 1` only after all outputs verify. OpenCode
-  outputs are published and managed by the OpenCode update workflows, and SolidCraft publishes
-  and pins its x86_64-linux output through `solidcraft-hash-update.yml`. See
-  [Exceptions](#exceptions).
+  outputs are published and managed by the OpenCode update workflows. SolidCraft prewarms through
+  `solidcraft-hash-update.yml` and publishes and pins its x86_64-linux output through
+  `solidcraft-cache.yml`. See [Exceptions](#exceptions).
 
 Both package shapes use `pull_request_target`. On `pull_request`, a bot push
 would park an approval-required run that never executes and keeps the PR
@@ -493,7 +493,7 @@ Append-only. Rules cite these; do not edit history, add entries.
 ## Inventory
 
 Current mapping. Regenerate this table whenever a workflow's trigger, `paths`,
-targets, or reporting changes. A full check should find exactly the 30 workflow
+targets, or reporting changes. A full check should find exactly the 31 workflow
 files under `.github/workflows/`.
 
 | Workflow                      | Event                                                  | Guard                                                                 | Paths                                                             | Builds                                                           | Reports via                       | Merge owner                         |
@@ -525,7 +525,8 @@ files under `.github/workflows/`.
 | `opencode-desktop-update`     | `schedule` (daily), `workflow_dispatch`                | discover `changed == true`; local gate when Darwin route is `build`    | n/a                                                               | desktop build/bin × 2 systems (`aarch64-darwin`, `x86_64-linux`)  | own PR; local gate                | self (exception)                    |
 | `renovate-policy`             | `pull_request_target`, `workflow_dispatch`              | same repo or dispatch                                                  | `renovate.json`, `packages/**`, setup-nix, policy script, workflows | policy validation only                                           | check runs                        | —                                   |
 | `solidcraft-checks`           | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/tangency-labs-solidcraft`                       | `packages/solidcraft/**`, `flake.*`, setup-nix, self              | `solidcraft` + `solidcraft-cli` × 3 systems                      | check runs                        | —                                   |
-| `solidcraft-hash-update`      | `pull_request_target`, `push` (master paths), `workflow_dispatch` | Renovate guard for PR job; master ref for cache job                  | `packages/solidcraft/**`, `flake.*`, `report-status.sh`, cache script, self | `solidcraft` + `solidcraft-cli` on `x86_64-linux`                | status + dispatched checks        | Renovate                            |
+| `solidcraft-hash-update`      | `pull_request_target`                                   | `update/tangency-labs-solidcraft` + same repo                          | `packages/solidcraft/**`, `report-status.sh`, setup-nix, self     | `solidcraft` + `solidcraft-cli` on `x86_64-linux`                | status + dispatched checks        | Renovate                            |
+| `solidcraft-cache`            | `push` (master paths), `workflow_dispatch`              | `master` ref only (job `if` + assertion)                               | `packages/solidcraft/**`, `flake.*`, cache script, self           | `solidcraft` + `solidcraft-cli` on `x86_64-linux`; Cachix push + pin | none (Cachix pin)              | —                                   |
 | `television-checks`           | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/alexpasmantier-television`                      | `packages/television/**`, `flake.*`, setup-nix, self              | `television` × 2 (`x86_64-linux`, `aarch64-darwin`)               | check runs                        | —                                   |
 | `television-hash-update`      | `pull_request_target`                                   | `update/alexpasmantier-television` + same repo                         | derivation, `report-status.sh`, setup-nix, self                   | `television` on `x86_64-linux`                                    | status + dispatched checks        | Renovate                            |
 
@@ -575,9 +576,10 @@ Each exception names the guard that makes it safe.
   reachable. `EXCLUDE_ATTRS` excludes the OpenCode package attrs: the OpenCode
   CLI and desktop update workflows publish their own validated outputs, so
   cache-warm does not build or pin them. `EXCLUDE_ATTRS` also excludes
-  `solidcraft`: `solidcraft-hash-update.yml` pushes on Renovate branches and, on
-  master pushes, builds or substitutes the output, pushes it, verifies it, and
-  pins `solidcraft-x86_64-linux-master`. The atomic pin is an accepted tradeoff:
+  `solidcraft`: `solidcraft-hash-update.yml` prewarms the output on Renovate
+  branches, and `solidcraft-cache.yml` builds or substitutes it on master
+  pushes, pushes it, verifies it, and pins `solidcraft-x86_64-linux-master`. The
+  atomic pin is an accepted tradeoff:
   if one package is broken on
   master, the previous pin stays frozen (and new outputs remain unpinned until a
   later successful run) rather than partially updating. The failed workflow run
