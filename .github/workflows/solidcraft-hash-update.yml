@@ -1,9 +1,9 @@
-name: Update SolidCraft hashes on Renovate PRs
+name: Update and cache SolidCraft
 
 on:
   # Updaters stay on pull_request_target: a push made with GITHUB_TOKEN cannot
   # start workflows, but a pull_request trigger would instead park a run in the
-  # approval-required state, which never executes and keeps the PR pending.
+  # approval-required state, where it never executes and keeps the PR pending.
   pull_request_target:
     branches: [master]
     paths:
@@ -11,17 +11,30 @@ on:
       - "packages/solidcraft/**"
       - ".github/scripts/report-status.sh"
       - ".github/workflows/solidcraft-hash-update.yml"
-
-concurrency:
-  group: solidcraft-hash-update-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
+  # Master pushes populate and pin the SolidCraft cache for every merge,
+  # including flake updates and manual package changes that bypass the
+  # Renovate hash updater above.
+  push:
+    branches: [master]
+    paths:
+      - ".github/actions/setup-nix/action.yml"
+      - "packages/solidcraft/**"
+      - "flake.nix"
+      - "flake.lock"
+      - ".github/scripts/cache-solidcraft.sh"
+      - ".github/scripts/report-status.sh"
+      - ".github/workflows/solidcraft-hash-update.yml"
+  workflow_dispatch:
 
 jobs:
   update-solidcraft:
     # Only this package's Renovate branches. `update/` alone would also match
     # action-digest bumps, which touch every workflow file.
-    if: startsWith(github.head_ref, 'update/tangency-labs-solidcraft') && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request_target' && startsWith(github.head_ref, 'update/tangency-labs-solidcraft') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-26.04
+    concurrency:
+      group: solidcraft-hash-update-${{ github.head_ref || github.ref }}
+      cancel-in-progress: true
     permissions:
       contents: write
       statuses: write
@@ -35,8 +48,15 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Setup Nix
-        uses: ./.github/actions/setup-nix
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
+
+      - name: Setup Nix cache
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
+        with:
+          name: nixautopkgs
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          skipPush: true
 
       - name: Assert Renovate branch context
         run: |
@@ -44,6 +64,7 @@ jobs:
           [[ "${{ github.event.pull_request.head.repo.full_name }}" == "${{ github.repository }}" ]]
 
       - name: Update lock file, hashes, and build
+        id: build
         run: |
           version="$(sed -n 's/^  version = "\([^"]*\)";$/\1/p' packages/solidcraft/default.nix)"
           if [[ -z "$version" ]]; then
@@ -54,9 +75,10 @@ jobs:
             "https://raw.githubusercontent.com/tangency-labs/solidcraft/v$version/Cargo.lock" \
             > packages/solidcraft/locks/solidcraft.Cargo.lock
           nix run .#nix-update -- --flake --version=skip solidcraft
-          out="$(nix build --no-link --print-out-paths .#solidcraft)"
+          out="$(nix build --no-link --print-out-paths .#packages.x86_64-linux.solidcraft)"
           test -x "$out/bin/solidcraft"
           test -x "$out/bin/solidcraft-cli"
+          echo "out=$out" >> "$GITHUB_OUTPUT"
 
       - name: Commit and push hash updates
         run: |
@@ -70,6 +92,17 @@ jobs:
           git add packages/solidcraft
           git commit -m "chore: update SolidCraft package hashes"
           git push
+
+      - name: Push built output to Cachix
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          OUT: ${{ steps.build.outputs.out }}
+        run: |
+          [[ -n "$OUT" ]] || {
+            echo "No built output recorded" >&2
+            exit 1
+          }
+          cachix push nixautopkgs "$OUT"
 
       - name: Dispatch SolidCraft checks for the updated branch
         if: success()
@@ -88,3 +121,40 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./.github/scripts/report-status.sh failure "update/solidcraft" "hash refresh or build failed" || true
+
+  cache-solidcraft:
+    # Only the master branch may move the SolidCraft cache pin.
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 360
+    concurrency:
+      group: solidcraft-cache
+      # A cold build can take hours; queue merges instead of cancelling one
+      # that is about to update the pin.
+      cancel-in-progress: false
+    permissions:
+      contents: read
+
+    steps:
+      - name: Assert master ref
+        run: |
+          echo "GITHUB_REF=${GITHUB_REF}"
+          [[ "${GITHUB_REF}" == "refs/heads/master" ]]
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
+
+      - name: Setup Nix cache
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
+        with:
+          name: nixautopkgs
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          skipPush: true
+
+      - name: Build, push, verify, and pin SolidCraft
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: ./.github/scripts/cache-solidcraft.sh

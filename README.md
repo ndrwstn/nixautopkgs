@@ -19,14 +19,17 @@ own schedules, maintain their routing, and open/merge their own PRs. `renovate-p
 See `.opencode/references/actions.md` for the complete targeting rules, workflow inventory,
 known conformance gaps, and add-a-package checklist.
 
-`cache-warm.yml` is the Cachix pin owner for the non-OpenCode packages. It runs on relevant
-`master` pushes, every 6 hours, and master-only `workflow_dispatch`. It builds and pushes every
-`packages.x86_64-linux` output except the OpenCode attrs in `EXCLUDE_ATTRS`, verifies each
-narinfo, then pins one meta-root closure as `x86_64-linux-master` with `--keep-revisions 1`.
-OpenCode CLI and desktop outputs are published by their own update workflows and are not part of
-this pin. All other workflows set `skipPush: true` and carry no `CACHIX_AUTH_TOKEN`, so they only
-read from `nixautopkgs`. The flake-pinned `nix-update` maintenance tool (v1.17.0) is cached
-alongside the packages and used by the updater workflows.
+`cache-warm.yml` is the Cachix pin owner for packages outside OpenCode and SolidCraft. It runs on
+relevant `master` pushes, every 6 hours, and master-only `workflow_dispatch`. It builds and
+pushes every `packages.x86_64-linux` output except the OpenCode and SolidCraft attrs in
+`EXCLUDE_ATTRS`, verifies each narinfo, then pins one meta-root closure as
+`x86_64-linux-master` with `--keep-revisions 1`. OpenCode CLI and desktop outputs are published
+by their update workflows; SolidCraft is published and pinned as
+`solidcraft-x86_64-linux-master` by `solidcraft-hash-update.yml` on Renovate branches and
+`master` pushes. Neither is part of `x86_64-linux-master`. Other workflows use
+`setup-nix` (`skipPush: true`) and carry no `CACHIX_AUTH_TOKEN`, so they only read from
+`nixautopkgs`. The flake-pinned `nix-update` maintenance tool (v1.17.0) is cached alongside the
+packages and used by the updater workflows.
 
 Useful commands:
 
@@ -199,7 +202,9 @@ This package tracks the newest stable **or release-candidate** release. Upstream
 stabilizing a new geometry kernel and writes a newer design format in the 0.40 series, so
 designs saved by it do not open in 0.30.1. Nightly builds are ignored. The source tree is
 large (about 640 MB), so the checks workflow builds it on all three systems before an update
-can merge.
+can merge. `solidcraft-hash-update.yml` publishes the x86_64-linux output on successful Renovate
+builds and, on every relevant `master` push, builds or substitutes the output, pushes it to
+`nixautopkgs`, verifies it, and updates the `solidcraft-x86_64-linux-master` pin.
 
 ## Agent Browser
 

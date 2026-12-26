@@ -59,18 +59,18 @@ jobs:
         # A cold run of all large Rust/desktop closures can exceed the 6-hour
         # job limit. Outputs are pushed as each package finishes, so a failed
         # run keeps its progress and a later run resumes from cache.
-        # BUILD_TIMEOUT=4h is a per-package wedge bound (largest package is
-        # solidcraft); it does not reserve time for the remaining packages.
-        # Cache every packages.x86_64-linux attr except OpenCode and attrs
-        # listed in EXCLUDE_ATTRS. The flake exposes maintenance utilities
-        # (nix-update, used by update workflows) and package variants
+        # BUILD_TIMEOUT=4h is a per-package wedge bound; it does not reserve
+        # time for the remaining packages.
+        # Cache every packages.x86_64-linux attr except OpenCode, SolidCraft,
+        # and attrs listed in EXCLUDE_ATTRS. The flake exposes maintenance
+        # utilities (nix-update, used by update workflows) and package variants
         # (gcs-linux) as packages, and CI/users may consume any of them.
-        # OpenCode outputs are validated and published by the OpenCode update
+        # OpenCode and SolidCraft own their caching through their update
         # workflows, so cache-warm does not build or pin them.
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
           BUILD_TIMEOUT: 14400
-          EXCLUDE_ATTRS: "opencode opencode-cli-build opencode-cli-bin opencode-desktop opencode-desktop-build opencode-desktop-bin"
+          EXCLUDE_ATTRS: "opencode opencode-cli-build opencode-cli-bin opencode-desktop opencode-desktop-build opencode-desktop-bin solidcraft"
         run: ./.github/scripts/warm-cache.sh
 
       - name: Report cache-warm failure
