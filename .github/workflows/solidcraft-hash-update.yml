@@ -26,15 +26,17 @@ on:
       - ".github/workflows/solidcraft-hash-update.yml"
   workflow_dispatch:
 
+concurrency:
+  # PR updates cancel superseded branches; master cache builds queue instead.
+  group: solidcraft-${{ github.event_name == 'pull_request_target' && github.head_ref || 'cache' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}
+
 jobs:
   update-solidcraft:
     # Only this package's Renovate branches. `update/` alone would also match
     # action-digest bumps, which touch every workflow file.
     if: github.event_name == 'pull_request_target' && startsWith(github.head_ref, 'update/tangency-labs-solidcraft') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-26.04
-    concurrency:
-      group: solidcraft-hash-update-${{ github.head_ref || github.ref }}
-      cancel-in-progress: true
     permissions:
       contents: write
       statuses: write
@@ -127,11 +129,6 @@ jobs:
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
     runs-on: ubuntu-26.04
     timeout-minutes: 360
-    concurrency:
-      group: solidcraft-cache
-      # A cold build can take hours; queue merges instead of cancelling one
-      # that is about to update the pin.
-      cancel-in-progress: false
     permissions:
       contents: read
 
