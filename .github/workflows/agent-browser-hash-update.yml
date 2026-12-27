@@ -38,6 +38,8 @@ jobs:
 
       - name: Setup Nix
         uses: ./.github/actions/setup-nix
+        with:
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - name: Assert Renovate branch context
         run: |
@@ -51,7 +53,11 @@ jobs:
         run: ./.github/scripts/update-agent-browser-hashes.sh
 
       - name: Build agent-browser package
-        run: nix build .#agent-browser
+        id: build
+        run: |
+          out="$(nix build --no-link --print-out-paths .#packages.x86_64-linux.agent-browser)"
+          test -x "$out/bin/agent-browser"
+          echo "out=$out" >> "$GITHUB_OUTPUT"
 
       - name: Commit and push changes
         run: |
@@ -65,6 +71,17 @@ jobs:
           git add packages/agent-browser/default.nix
           git commit -m "chore: update agent-browser hashes"
           git push
+
+      - name: Push built output to Cachix
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          OUT: ${{ steps.build.outputs.out }}
+        run: |
+          [[ -n "$OUT" ]] || {
+            echo "No built output recorded" >&2
+            exit 1
+          }
+          cachix push nixautopkgs "$OUT"
 
       - name: Dispatch agent-browser checks for the updated branch
         if: success()
