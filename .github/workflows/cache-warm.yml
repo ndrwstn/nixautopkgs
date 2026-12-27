@@ -71,7 +71,7 @@ jobs:
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
           BUILD_TIMEOUT: 14400
-          EXCLUDE_ATTRS: "agent-browser clamav cleverswitch constructcraft gcs gcs-linux hyprsaver opencode opencode-cli-bin opencode-cli-build opencode-desktop opencode-desktop-bin opencode-desktop-build solidcraft"
+          EXCLUDE_ATTRS: "agent-browser clamav cleverswitch constructcraft gcs gcs-linux hyprsaver mekhq opencode opencode-cli-bin opencode-cli-build opencode-desktop opencode-desktop-bin opencode-desktop-build solidcraft"
         run: ./.github/scripts/warm-cache.sh
 
       - name: Report cache-warm failure
