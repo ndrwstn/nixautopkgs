@@ -37,6 +37,8 @@ jobs:
 
       - name: Setup Nix
         uses: ./.github/actions/setup-nix
+        with:
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - name: Assert Renovate branch context
         run: |
@@ -50,9 +52,11 @@ jobs:
         run: nix run .#nix-update -- --flake --version=skip hyprsaver
 
       - name: Build hyprsaver package
+        id: build
         run: |
-          out="$(nix build --no-link --print-out-paths .#hyprsaver)"
+          out="$(nix build --no-link --print-out-paths .#packages.x86_64-linux.hyprsaver)"
           test -x "$out/bin/hyprsaver"
+          echo "out=$out" >> "$GITHUB_OUTPUT"
 
       - name: Commit and push changes
         run: |
@@ -66,6 +70,17 @@ jobs:
           git add packages/hyprsaver
           git commit -m "chore: update hyprsaver hashes"
           git push
+
+      - name: Push built output to Cachix
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          OUT: ${{ steps.build.outputs.out }}
+        run: |
+          [[ -n "$OUT" ]] || {
+            echo "No built output recorded" >&2
+            exit 1
+          }
+          cachix push nixautopkgs "$OUT"
 
       - name: Dispatch hyprsaver checks for the updated branch
         if: success()

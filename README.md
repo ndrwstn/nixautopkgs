@@ -19,17 +19,18 @@ own schedules, maintain their routing, and open/merge their own PRs. `renovate-p
 See `.opencode/references/actions.md` for the complete targeting rules, workflow inventory,
 known conformance gaps, and add-a-package checklist.
 
-`cache-warm.yml` is the Cachix pin owner for packages outside OpenCode and SolidCraft. It runs on
-relevant `master` pushes, every 6 hours, and master-only `workflow_dispatch`. It builds and
-pushes every `packages.x86_64-linux` output except the OpenCode and SolidCraft attrs in
-`EXCLUDE_ATTRS`, verifies each narinfo, then pins one meta-root closure as
+`cache-warm.yml` is the Cachix pin owner for packages outside OpenCode, SolidCraft, and
+HyprSaver. It runs on relevant `master` pushes, every 6 hours, and master-only `workflow_dispatch`.
+It builds and pushes every `packages.x86_64-linux` output except the OpenCode, SolidCraft, and
+HyprSaver attrs in `EXCLUDE_ATTRS`, verifies each narinfo, then pins one meta-root closure as
 `x86_64-linux-master` with `--keep-revisions 1`. OpenCode CLI and desktop outputs are published
 by their update workflows; SolidCraft is published and pinned as
 `solidcraft-x86_64-linux-master` by `solidcraft-hash-update.yml` on Renovate branches and
-`solidcraft-cache.yml` on `master` pushes. Neither is part of `x86_64-linux-master`. Other workflows use
-`setup-nix` (`skipPush: true`) and carry no `CACHIX_AUTH_TOKEN`, so they only read from
-`nixautopkgs`. The flake-pinned `nix-update` maintenance tool (v1.17.0) is cached alongside the
-packages and used by the updater workflows.
+`solidcraft-cache.yml` on `master` pushes; HyprSaver is published and pinned as
+`hyprsaver-x86_64-linux-master` by `hyprsaver-hash-update.yml` and `hyprsaver-cache.yml`. None
+are part of `x86_64-linux-master`. Workflows that do not publish use `setup-nix` without an
+auth token (`skipPush: true`) and only read from `nixautopkgs`. The flake-pinned `nix-update`
+maintenance tool (v1.17.0) is cached alongside the packages and used by the updater workflows.
 
 Useful commands:
 
@@ -74,6 +75,10 @@ Because `hyprsaver` dynamically loads Wayland, EGL, and GL libraries, the packag
 includes `wayland`, `libGL`, `libxkbcommon`, and `mesa`. Example configurations (`hyprsaver.toml`,
 `hypridle.conf`, `hyprland.conf`) and palettes are installed under
 `$out/share/hyprsaver/examples`. The package is MIT licensed.
+
+`hyprsaver-hash-update.yml` prewarms successful Renovate builds in `nixautopkgs`.
+`hyprsaver-cache.yml` builds or substitutes the x86_64-linux output on relevant `master`
+pushes, pushes and verifies it, and updates the `hyprsaver-x86_64-linux-master` pin.
 
 ## OpenCode
 

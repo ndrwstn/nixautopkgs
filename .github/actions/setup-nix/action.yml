@@ -1,5 +1,11 @@
 name: Setup Nix
-description: Install Nix and configure the nixautopkgs cache in read-only mode
+description: Install Nix and configure the nixautopkgs cache; pass cachix-auth-token to allow explicit pushes
+
+inputs:
+  cachix-auth-token:
+    description: Cachix auth token for workflows that push outputs manually; empty keeps read-only substitution
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -7,10 +13,19 @@ runs:
     - name: Install Nix
       uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
 
-    - name: Setup Nix cache
+    - name: Setup Nix cache (read-only)
+      if: ${{ inputs.cachix-auth-token == '' }}
       uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
       with:
         name: nixautopkgs
-        # Only cache-warm, the OpenCode update workflows, and SolidCraft's
-        # updater/cache workflow publish; other CI only substitutes
+        # Only cache-warm, the OpenCode update workflows, SolidCraft, and
+        # HyprSaver publish; all other CI only substitutes.
+        skipPush: true
+
+    - name: Setup Nix cache (authenticated)
+      if: ${{ inputs.cachix-auth-token != '' }}
+      uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
+      with:
+        name: nixautopkgs
+        authToken: ${{ inputs.cachix-auth-token }}
         skipPush: true

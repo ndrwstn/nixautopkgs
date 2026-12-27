@@ -71,8 +71,10 @@ class:
 
 Only Shape A may write to a PR branch. Only Shape A reports on `update/*`. Only
 Shape B reports on human branches and flake bumps. Neither reports on the
-other's class. Shape A and Shape B both set `skipPush: true` and carry no
-`CACHIX_AUTH_TOKEN`; they are read-only consumers of `nixautopkgs`.
+other's class. Shape A and Shape B both set `skipPush: true`. Standard workflows
+carry no `CACHIX_AUTH_TOKEN` and are read-only consumers of `nixautopkgs`;
+packages migrating to own caching pass a token to `setup-nix` and push
+explicitly (currently HyprSaver's updater).
 
 Two families are special:
 
@@ -88,14 +90,16 @@ Two maintenance workflows sit outside the package shapes:
 - `renovate-policy.yml` runs `.github/scripts/check-renovate-mapping.sh` on PRs
   touching the mapped paths and on `workflow_dispatch`; it enforces the
   package ↔ custom manager ↔ updater ↔ checks mapping.
-- `cache-warm.yml` is the Cachix publisher and pin owner for packages outside OpenCode and
-  SolidCraft. It runs on relevant `master` pushes, every 6 hours, and master-only
+- `cache-warm.yml` is the Cachix publisher and pin owner for packages outside OpenCode,
+  SolidCraft, and HyprSaver. It runs on relevant `master` pushes, every 6 hours, and master-only
   `workflow_dispatch`; it builds every `packages.x86_64-linux` output minus `EXCLUDE_ATTRS`,
   pushes each output to `nixautopkgs`, verifies narinfos, builds one meta-root closure, and moves
   the `x86_64-linux-master` pin with `--keep-revisions 1` only after all outputs verify. OpenCode
   outputs are published and managed by the OpenCode update workflows. SolidCraft prewarms through
   `solidcraft-hash-update.yml` and publishes and pins its x86_64-linux output through
-  `solidcraft-cache.yml`. See [Exceptions](#exceptions).
+  `solidcraft-cache.yml`. HyprSaver prewarms through `hyprsaver-hash-update.yml` and publishes and
+  pins `hyprsaver-x86_64-linux-master` through `hyprsaver-cache.yml`. See
+  [Exceptions](#exceptions).
 
 Both package shapes use `pull_request_target`. On `pull_request`, a bot push
 would park an approval-required run that never executes and keeps the PR
@@ -493,7 +497,7 @@ Append-only. Rules cite these; do not edit history, add entries.
 ## Inventory
 
 Current mapping. Regenerate this table whenever a workflow's trigger, `paths`,
-targets, or reporting changes. A full check should find exactly the 31 workflow
+targets, or reporting changes. A full check should find exactly the 32 workflow
 files under `.github/workflows/`.
 
 | Workflow                      | Event                                                  | Guard                                                                 | Paths                                                             | Builds                                                           | Reports via                       | Merge owner                         |
@@ -502,7 +506,7 @@ files under `.github/workflows/`.
 | `agent-browser-hash-update`   | `pull_request_target`                                   | `update/vercel-labs-agent-browser` + same repo                         | derivation, updater script, `report-status.sh`, setup-nix, self   | `agent-browser` on `x86_64-linux`                                | status + dispatched checks        | Renovate                            |
 | `artcraft-checks`             | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/artcraft-suite` or `update/storytold-`          | `packages/artcraft/**`, `.github/artcraft-packages.txt`, `flake.*`, setup-nix, self | 13 attrs × 3 systems                                             | check runs                        | —                                   |
 | `artcraft-hash-update`        | `pull_request_target`                                   | `update/artcraft-suite` or `update/storytold-` + same repo             | `packages/artcraft/**`, list, `report-status.sh`, setup-nix, self | 13 attrs on `x86_64-linux`                                       | status + dispatched checks        | Renovate                            |
-| `cache-warm`                  | `push` (master paths), `schedule` (6h), `workflow_dispatch` | `master` ref only (job `if` + assertion)                          | workflow, scripts, `flake.*`, `packages/**`                       | all `packages.x86_64-linux` except OpenCode/SolidCraft/`EXCLUDE_ATTRS` | none (Cachix pin)                 | —                                   |
+| `cache-warm`                  | `push` (master paths), `schedule` (6h), `workflow_dispatch` | `master` ref only (job `if` + assertion)                          | workflow, scripts, `flake.*`, `packages/**`                       | all `packages.x86_64-linux` except OpenCode/SolidCraft/HyprSaver/`EXCLUDE_ATTRS` | none (Cachix pin)                 | —                                   |
 | `clamav-checks`               | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/clamav-`                                        | `packages/clamav/**`, `flake.*`, setup-nix, self                  | `clamav` × 1 (`x86_64-linux`)                                     | check runs                        | —                                   |
 | `clamav-hash-update`          | `pull_request_target`                                   | `update/clamav-` + same repo                                           | derivation, `report-status.sh`, setup-nix, self                   | `clamav` on `x86_64-linux`                                        | status + dispatched checks        | Renovate                            |
 | `cleverswitch-checks`         | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/mikalaibarysevich-cleverswitch`                 | `packages/cleverswitch/**`, `flake.*`, setup-nix, self            | `cleverswitch` × 3 systems                                       | check runs                        | —                                   |
@@ -512,7 +516,8 @@ files under `.github/workflows/`.
 | `gcs-checks`                  | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/richardwilkes-gcs`                              | `packages/gcs/default.nix`, setup-nix, self                       | `gcs` × 2 (`x86_64-linux`, `aarch64-darwin`)                     | check runs                        | —                                   |
 | `gcs-hash-update`             | `pull_request_target`                                   | `update/richardwilkes-gcs` + same repo                                 | derivation, `report-status.sh`, setup-nix, self                   | `gcs` on `x86_64-linux`                                          | status + dispatched checks        | Renovate                            |
 | `hyprsaver-checks`            | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/maravexa-hyprsaver`                             | `packages/hyprsaver/**`, `flake.*`, setup-nix, self               | `hyprsaver` × 2 Linux systems                                    | check runs                        | —                                   |
-| `hyprsaver-hash-update`       | `pull_request_target`                                   | `update/maravexa-hyprsaver` + same repo                                | derivation, `report-status.sh`, setup-nix, self                   | `hyprsaver` on `x86_64-linux`                                     | status + dispatched checks        | Renovate                            |
+| `hyprsaver-hash-update`       | `pull_request_target`                                   | `update/maravexa-hyprsaver` + same repo                                | derivation, `report-status.sh`, setup-nix, self                   | `hyprsaver` on `x86_64-linux`; Cachix prewarm                     | status + dispatched checks        | Renovate                            |
+| `hyprsaver-cache`             | `push` (master paths), `workflow_dispatch`              | `master` ref only (job `if` + assertion)                               | `packages/hyprsaver/**`, `flake.*`, cache scripts, setup-nix, self | `hyprsaver` on `x86_64-linux`; Cachix push + pin                  | none (Cachix pin)                 | —                                   |
 | `mekhq-checks`                | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/mekhq-`                                         | `packages/mekhq/**`, `flake.*`, setup-nix, self                   | `mekhq` × 2 (`x86_64-linux`, `aarch64-darwin`)                    | check runs                        | —                                   |
 | `mekhq-hash-update`           | `pull_request_target`                                   | `update/mekhq-` + same repo                                            | derivation, `report-status.sh`, setup-nix, self                   | `mekhq` on `x86_64-linux`                                         | status + dispatched checks        | Renovate                            |
 | `mlx-checks`                  | `pull_request_target`, `workflow_dispatch`              | same repo, not `update/mlx-` (excluding `update/mlx-lm-`)               | `packages/mlx/**`, `flake.*`, setup-nix, self                     | `mlx` × 1 (`aarch64-darwin`)                                     | check runs                        | —                                   |
@@ -578,7 +583,10 @@ Each exception names the guard that makes it safe.
   cache-warm does not build or pin them. `EXCLUDE_ATTRS` also excludes
   `solidcraft`: `solidcraft-hash-update.yml` prewarms the output on Renovate
   branches, and `solidcraft-cache.yml` builds or substitutes it on master
-  pushes, pushes it, verifies it, and pins `solidcraft-x86_64-linux-master`. The
+  pushes, pushes it, verifies it, and pins `solidcraft-x86_64-linux-master`.
+  `EXCLUDE_ATTRS` also excludes `hyprsaver`: `hyprsaver-hash-update.yml`
+  prewarms it and `hyprsaver-cache.yml` builds/substitutes, pushes, verifies,
+  and pins `hyprsaver-x86_64-linux-master`. The
   atomic pin is an accepted tradeoff:
   if one package is broken on
   master, the previous pin stays frozen (and new outputs remain unpinned until a
