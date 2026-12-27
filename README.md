@@ -19,18 +19,23 @@ own schedules, maintain their routing, and open/merge their own PRs. `renovate-p
 See `.opencode/references/actions.md` for the complete targeting rules, workflow inventory,
 known conformance gaps, and add-a-package checklist.
 
-`cache-warm.yml` is the Cachix pin owner for packages outside OpenCode, SolidCraft, and
-HyprSaver. It runs on relevant `master` pushes, every 6 hours, and master-only `workflow_dispatch`.
-It builds and pushes every `packages.x86_64-linux` output except the OpenCode, SolidCraft, and
-HyprSaver attrs in `EXCLUDE_ATTRS`, verifies each narinfo, then pins one meta-root closure as
-`x86_64-linux-master` with `--keep-revisions 1`. OpenCode CLI and desktop outputs are published
-by their update workflows; SolidCraft is published and pinned as
-`solidcraft-x86_64-linux-master` by `solidcraft-hash-update.yml` on Renovate branches and
-`solidcraft-cache.yml` on `master` pushes; HyprSaver is published and pinned as
-`hyprsaver-x86_64-linux-master` by `hyprsaver-hash-update.yml` and `hyprsaver-cache.yml`. None
-are part of `x86_64-linux-master`. Workflows that do not publish use `setup-nix` without an
-auth token (`skipPush: true`) and only read from `nixautopkgs`. The flake-pinned `nix-update`
-maintenance tool (v1.17.0) is cached alongside the packages and used by the updater workflows.
+`cache-warm.yml` is the Cachix pin owner for packages that do not own their caching. Currently
+only the flake-pinned `nix-update` maintenance tool remains in its set. It runs on relevant
+`master` pushes, every 6 hours, and master-only `workflow_dispatch`. It builds and pushes every
+`packages.x86_64-linux` output except the attrs in `EXCLUDE_ATTRS`, verifies each narinfo, then
+pins one meta-root closure as `x86_64-linux-master` with `--keep-revisions 1` (used for
+`nix-update`).
+
+OpenCode CLI and desktop outputs are published by their update workflows. SolidCraft and the
+other package families publish x86_64-linux outputs from their own update and cache workflows,
+each pinned under `<family>-x86_64-linux-master`: `agent-browser`, ArtCraft (13 app packages plus
+`craft-fonts`), `clamav`, `cleverswitch`, `constructcraft`, `gcs` (`gcs` and `gcs-linux`),
+`hyprsaver`, `mekhq`, `solidcraft`, and `television`. Their hash-update workflows prewarm
+successful Renovate builds in `nixautopkgs`; their `<family>-cache.yml` workflows build or
+substitute outputs after `master` pushes, verify them, and move the pin. None are part of
+`x86_64-linux-master`. Workflows that do not publish use `setup-nix` without an auth token
+(`skipPush: true`) and only read from `nixautopkgs`. The flake-pinned `nix-update` maintenance
+tool (v1.17.0) stays covered by cache-warm and is used by the updater workflows.
 
 Useful commands:
 
