@@ -1,0 +1,52 @@
+name: Cache ArtCraft
+
+on:
+  # Master pushes populate and pin the ArtCraft cache for every merge,
+  # including flake updates and manual package changes that bypass the
+  # Renovate hash updater.
+  push:
+    branches: [master]
+    paths:
+      - ".github/actions/setup-nix/action.yml"
+      - "packages/artcraft/**"
+      - ".github/artcraft-packages.txt"
+      - "flake.nix"
+      - "flake.lock"
+      - ".github/scripts/cache-packages.sh"
+      - ".github/scripts/cache-root.nix"
+      - ".github/workflows/artcraft-cache.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: artcraft-cache
+  cancel-in-progress: false
+
+jobs:
+  cache-artcraft:
+    # Only the master branch may move the ArtCraft cache pin.
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 300
+    permissions:
+      contents: read
+
+    steps:
+      - name: Assert master ref
+        run: |
+          echo "GITHUB_REF=${GITHUB_REF}"
+          [[ "${GITHUB_REF}" == "refs/heads/master" ]]
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+        with:
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: Build, push, verify, and pin ArtCraft
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          ATTRS: photocraft vectorcraft filmcraft lightcraft effectcraft designcraft pdfcraft deckcraft gridcraft cadcraft soundcraft wordcraft figcraft craft-fonts
+          PIN_NAME: artcraft-x86_64-linux-master
+        run: ./.github/scripts/cache-packages.sh

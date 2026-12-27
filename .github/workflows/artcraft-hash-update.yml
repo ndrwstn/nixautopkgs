@@ -42,6 +42,8 @@ jobs:
 
       - name: Setup Nix
         uses: ./.github/actions/setup-nix
+        with:
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - name: Assert Renovate branch context
         run: |
@@ -52,7 +54,11 @@ jobs:
           [[ "${{ github.event.pull_request.head.repo.full_name }}" == "${{ github.repository }}" ]]
 
       - name: Update hashes and build every package
+        id: build
         run: |
+          outputs_file="$RUNNER_TEMP/artcraft-outputs"
+          : > "$outputs_file"
+
           while read -r package; do
             [[ -n "$package" ]] || continue
             version="$(sed -n '/pname = "'"$package"'";/,/version = /s/.*version = "\([^"]*\)";.*/\1/p' packages/artcraft/default.nix)"
@@ -60,8 +66,12 @@ jobs:
               "https://raw.githubusercontent.com/storytold/$package/v$version/Cargo.lock" \
               > "packages/artcraft/locks/$package.Cargo.lock"
             nix run .#nix-update -- --flake --version=skip "$package"
-            nix build ".#$package"
+            out="$(nix build --no-link --print-out-paths ".#packages.x86_64-linux.$package")"
+            printf '%s\n' "$out" >> "$outputs_file"
           done < .github/artcraft-packages.txt
+
+          fonts_out="$(nix build --no-link --print-out-paths .#packages.x86_64-linux.craft-fonts)"
+          printf '%s\n' "$fonts_out" >> "$outputs_file"
 
           # nix-update rewrites the cargoLock attrset and drops
           # `inherit outputHashes;`, which is what supplies the git-dependency
@@ -69,6 +79,12 @@ jobs:
           # packages, so nothing here may rewrite it: only default.nix and
           # locks/ are ours to change.
           git checkout -- packages/artcraft/common.nix
+
+          {
+            echo "outs<<EOF"
+            cat "$outputs_file"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Commit and push hash updates
         run: |
@@ -82,6 +98,20 @@ jobs:
           git add packages/artcraft
           git commit -m "chore: update ArtCraft package hashes"
           git push
+
+      - name: Push built outputs to Cachix
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          OUTS: ${{ steps.build.outputs.outs }}
+        run: |
+          [[ -n "$OUTS" ]] || {
+            echo "No built outputs recorded" >&2
+            exit 1
+          }
+          while IFS= read -r out; do
+            [[ -n "$out" ]] || continue
+            cachix push nixautopkgs "$out"
+          done <<< "$OUTS"
 
       - name: Dispatch ArtCraft checks for the updated branch
         if: success()
