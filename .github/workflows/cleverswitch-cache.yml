@@ -1,0 +1,51 @@
+name: Cache cleverswitch
+
+on:
+  # Master pushes populate and pin the cleverswitch cache for every merge,
+  # including flake updates and manual package changes that bypass the
+  # Renovate hash updater.
+  push:
+    branches: [master]
+    paths:
+      - ".github/actions/setup-nix/action.yml"
+      - "packages/cleverswitch/**"
+      - "flake.nix"
+      - "flake.lock"
+      - ".github/scripts/cache-packages.sh"
+      - ".github/scripts/cache-root.nix"
+      - ".github/workflows/cleverswitch-cache.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: cleverswitch-cache
+  cancel-in-progress: false
+
+jobs:
+  cache-cleverswitch:
+    # Only the master branch may move the cleverswitch cache pin.
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+
+    steps:
+      - name: Assert master ref
+        run: |
+          echo "GITHUB_REF=${GITHUB_REF}"
+          [[ "${GITHUB_REF}" == "refs/heads/master" ]]
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+        with:
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: Build, push, verify, and pin cleverswitch
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          ATTRS: cleverswitch
+          PIN_NAME: cleverswitch-x86_64-linux-master
+        run: ./.github/scripts/cache-packages.sh
