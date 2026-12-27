@@ -37,6 +37,8 @@ jobs:
 
       - name: Setup Nix
         uses: ./.github/actions/setup-nix
+        with:
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - name: Assert Renovate branch context
         run: |
@@ -44,6 +46,7 @@ jobs:
           [[ "${{ github.event.pull_request.head.repo.full_name }}" == "${{ github.repository }}" ]]
 
       - name: Update lock file, hashes, and build
+        id: build
         run: |
           version="$(sed -n 's/^  version = "\([^"]*\)";$/\1/p' packages/constructcraft/default.nix)"
           if [[ -z "$version" ]]; then
@@ -54,9 +57,10 @@ jobs:
             "https://raw.githubusercontent.com/francisreboucas/constructcraft/v$version/Cargo.lock" \
             > packages/constructcraft/locks/constructcraft.Cargo.lock
           nix run .#nix-update -- --flake --version=skip constructcraft
-          out="$(nix build --no-link --print-out-paths .#constructcraft)"
+          out="$(nix build --no-link --print-out-paths .#packages.x86_64-linux.constructcraft)"
           test -x "$out/bin/constructcraft"
           test -x "$out/bin/ccad"
+          echo "out=$out" >> "$GITHUB_OUTPUT"
 
       - name: Commit and push hash updates
         run: |
@@ -70,6 +74,17 @@ jobs:
           git add packages/constructcraft
           git commit -m "chore: update ConstructCraft package hashes"
           git push
+
+      - name: Push built output to Cachix
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          OUT: ${{ steps.build.outputs.out }}
+        run: |
+          [[ -n "$OUT" ]] || {
+            echo "No built output recorded" >&2
+            exit 1
+          }
+          cachix push nixautopkgs "$OUT"
 
       - name: Dispatch ConstructCraft checks for the updated branch
         if: success()
