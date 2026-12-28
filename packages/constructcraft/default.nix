@@ -41,7 +41,7 @@ rustPlatform.buildRustPackage rec {
     owner = "francisreboucas";
     repo = "constructcraft";
     rev = "v${version}";
-    hash = "sha256-M+4vE6Msox9uS6NhLnh/QIAaQv3KSfbOu3nJO0Y9bF0=";
+    hash = "sha256-zz5tFayvgd5nCD6WSiLKaKCJ87oLKMBQnxMRXuMCMZE=";
   };
 
   # Keep the lock file as a repository input rather than interpolating it from
