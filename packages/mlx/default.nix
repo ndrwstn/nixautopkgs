@@ -30,7 +30,7 @@ if !(python.stdenv.hostPlatform.isDarwin && python.stdenv.hostPlatform.isAarch64
 else
   buildPythonPackage rec {
     pname = "mlx";
-    version = "0.31.2";
+    version = "0.33.0";
     format = "wheel";
 
     mlxMetalWheel = fetchurl {
