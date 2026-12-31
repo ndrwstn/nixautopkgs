@@ -37,7 +37,7 @@ if !(python.stdenv.hostPlatform.isDarwin && python.stdenv.hostPlatform.isAarch64
 else
   buildPythonPackage rec {
     pname = "mlx-lm";
-    version = "0.31.3";
+    version = "0.32.2";
     format = "setuptools";
 
     disabled = pythonOlder "3.13" || pythonAtLeast "3.14";
